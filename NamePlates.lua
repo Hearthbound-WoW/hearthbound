@@ -5,7 +5,8 @@ local ADDON_NAME, ns = ...
 -- Nameplates and Plater do it - so nothing of the game's look clashes with it.
 --   the name line: the level (coloured like quest difficulty, + elite, R rare), then the name
 --   the health bar: flat, on the addon's dark panel colour, crisp 1px border, faint sheen,
---     in soft reaction colours (class colours for players); health % in its middle when hurt.
+--     in soft reaction colours (class colours for players); the health on it: the number on
+--     the left, the % on the right.
 --     In a fight it takes the threat colour (a setting), so aggro shows at a glance
 --   the threat bar under it, in a fight: red - you have aggro, yellow - you're losing
 --     it (or about to pull it off someone), green - it's on someone else
@@ -311,8 +312,11 @@ local function Build(plate)
     d.frame:SetFrameLevel(base + 4)
     d.edges = Edges(d.frame, "OVERLAY")
     EdgeColour(d.edges, 0, 0, 0, 1)
+    -- the health on the bar: the number on the left, the % on the right
+    d.hpNum = Text(d.frame, 9)
+    d.hpNum:SetPoint("LEFT", d, "LEFT", 4, 0)
     d.hpText = Text(d.frame, 9)
-    d.hpText:SetPoint("CENTER", d, "CENTER", 0, 0) -- the health %, in the middle of the bar
+    d.hpText:SetPoint("RIGHT", d, "RIGHT", -4, 0)
     -- your threat, built into the bar: a line along its bottom, filled to your threat
     d.threat = CreateFrame("StatusBar", nil, d)
     d.threat:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, 0)
@@ -471,12 +475,30 @@ local function HealthShare(d, unit)
     return math.max(0, math.min(1, hp / max)), "the unit"
 end
 
--- the health % as the game formats it (works with hidden figures too)
-local function HiddenPercent(d, unit)
-    if not (UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100) then return d.hpText:SetText("") end
-    if not pcall(function() d.hpText:SetFormattedText("%d%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100)) end) then
-        d.hpText:SetText("")
+-- the health % and number as the game formats them (works with hidden figures too)
+local function HiddenPercent(d, unit, hp)
+    local ok = UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 and pcall(function()
+        d.hpText:SetFormattedText("%d%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
+    end)
+    if not ok then d.hpText:SetText("") end
+    if not pcall(function() d.hpNum:SetFormattedText("%d", hp) end) then d.hpNum:SetText("") end
+end
+
+-- the health as a number: the game's own bar's figure (what it draws), else the unit's
+local function HealthNumber(d, unit)
+    local gb = d.plate and HealthBar(d.plate)
+    local v = gb and gb.GetValue and gb:GetValue()
+    local lo, hi
+    if gb and gb.GetMinMaxValues then lo, hi = gb:GetMinMaxValues() end
+    if not (Secret(v) or Secret(lo) or Secret(hi)) and type(v) == "number" and type(hi) == "number" and hi > (lo or 0) then
+        return v
     end
+    return Safe(UnitHealth, unit)
+end
+
+local function NumberText(n)
+    if type(n) ~= "number" or n <= 0 then return "" end
+    return n >= 10000 and ns.Short(n) or ns.Comma(n)
 end
 
 local function Health(d, unit, instant)
@@ -489,7 +511,7 @@ local function Health(d, unit, instant)
         if not (ease and pcall(d.hp.SetValue, d.hp, hp, ease)) then d.hp:SetValue(hp) end
         d.trail:Hide()
         d.unitShown = unit
-        HiddenPercent(d, unit)
+        HiddenPercent(d, unit, hp)
         return
     end
     if d.secret then
@@ -510,8 +532,10 @@ local function Health(d, unit, instant)
         if share < d.goal then d.trailAt = GetTime() + TRAIL_WAIT end -- it was hit: the lost chunk waits, then drains
         d.goal = share
     end
-    local pct = math.floor(share * 100 + 0.5)
-    d.hpText:SetText((pct < 100 and share > 0) and (pct .. "%") or "")
+    -- the number on the left, the % on the right (nothing once it's dead)
+    local pct = math.max(share > 0 and 1 or 0, math.floor(share * 100 + 0.5))
+    d.hpText:SetText(share > 0 and (pct .. "%") or "")
+    d.hpNum:SetText(share > 0 and NumberText(HealthNumber(d, unit)) or "")
 end
 
 local function Colour(d, unit)
