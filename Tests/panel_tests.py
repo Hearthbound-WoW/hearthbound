@@ -176,6 +176,42 @@ end""")(ns)
 check("compact: sections are marked, so they stand apart", marks.compact >= 3 and marks.compact < marks.compactLines, (marks.compact, marks.compactLines))
 check("full: so are they", marks.full >= 3 and marks.full < marks.fullLines, (marks.full, marks.fullLines))
 
+# The panel's sizes: full, compact and mini (one slim row: level, XP bar, %), switched by the
+# button in its corner, the setting or /hb panel
+panel = G.HearthboundXP
+ns.db.xp = True
+ns.SetPanelSize("full")
+full_h, full_w = panel._h, panel._w
+check("full: the whole panel", full_w == 250 and full_h > 60 and panel.ring._shown and panel.portrait._shown, (full_w, full_h))
+ns.SetPanelSize("mini")
+check("mini: one slim row", panel._w == 180 and panel._h == 24, (panel._w, panel._h))
+check("...with no portrait, sections or bar text", not panel.ring._shown and not panel.portrait._shown)
+check("...and its corner button says +", str(panel.size.text._text) == "+")
+L.eval("function() UnitXP = function() return 300 end UnitXPMax = function() return 6500 end end")()
+ns.UpdatePanel()
+texts = [str(o._text) for o in panel._children.values() if o._text]
+check("...the level and how far through it", "32" in texts and any(t.endswith("%") for t in texts), texts)
+size = panel.size
+size._scripts.OnClick(size)
+check("the corner button: mini -> full", ns.PanelSize() == "full" and panel._w == 250, ns.PanelSize())
+size._scripts.OnClick(size)
+check("...full -> compact", ns.PanelSize() == "compact" and ns.db.compactPanel and not ns.db.miniPanel, ns.PanelSize())
+size._scripts.OnClick(size)
+check("...compact -> mini", ns.PanelSize() == "mini" and ns.db.miniPanel and not ns.db.compactPanel, ns.PanelSize())
+L.eval("function(ns) SlashCmdList.HEARTHBOUND('panel full') end")(ns)
+check("/hb panel full", ns.PanelSize() == "full")
+L.eval("function(ns) SlashCmdList.HEARTHBOUND('panel hide') end")(ns)
+check("/hb panel hide hides it", not ns.db.xp and not panel._shown)
+L.eval("function(ns) SlashCmdList.HEARTHBOUND('panel show') end")(ns)
+check("...and show brings it back", ns.db.xp and panel._shown)
+ns.SetPanelSize("mini")
+holder = panel.holder
+holder._scripts.OnEnter(holder)
+check("hovering the mini bar shows the numbers", str(G.GameTooltip._text) == "Level 32", G.GameTooltip._text)
+ns.SetPanelSize("full")
+errs = [str(e)[:200] for e in list(G.MOCK.errors.values())]
+check("no errors", not errs, errs[:3])
+
 print()
 print("FAILED:" if fails else "ALL PASSED", fails)
 sys.exit(1 if fails else 0)

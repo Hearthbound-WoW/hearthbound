@@ -6,6 +6,7 @@ local ADDON_NAME, ns = ...
 local floor, format = math.floor, string.format
 
 local WIDTH = 250
+local MINI_WIDTH, MINI_HEIGHT = 180, 24 -- the mini panel: your level, a slim XP bar and how far through it you are
 local PAD = 10
 local INNER = WIDTH - PAD * 2
 local TOP = -50
@@ -182,7 +183,7 @@ end
 local function UpdateHeader(level)
     local maxLevel = GetMaxPlayerLevel and GetMaxPlayerLevel() or 60
     if level >= maxLevel then
-        levelText:SetText("LEVEL " .. level)
+        levelText:SetText(ns.db.miniPanel and tostring(level) or ("LEVEL " .. level))
         pctText:SetText("")
         xpBar:SetValue(1)
         restBar:SetValue(0)
@@ -193,7 +194,7 @@ local function UpdateHeader(level)
     local cur, max = UnitXP("player"), UnitXPMax("player")
     if not max or max == 0 then max = 1 end
     local rested = GetXPExhaustion() or 0
-    levelText:SetText(format("LEVEL %d  |cff999999>  %d|r", level, level + 1))
+    levelText:SetText(ns.db.miniPanel and tostring(level) or format("LEVEL %d  |cff999999>  %d|r", level, level + 1))
     pctText:SetText(format("%.1f%%", cur / max * 100))
     SmoothSet(xpBar, cur / max)
     SmoothSet(restBar, math.min(1, (cur + rested) / max))
@@ -314,10 +315,73 @@ local function SetScroll(offset)
     thumb:Show()
 end
 
+-- The panel's size: "full", "compact" (the most useful line of each section) or
+-- "mini" (one slim row: level, XP bar, %)
+function ns.PanelSize()
+    return (ns.db.miniPanel and "mini") or (ns.db.compactPanel and "compact") or "full"
+end
+
+function ns.SetPanelSize(size)
+    ns.db.miniPanel = size == "mini"
+    ns.db.compactPanel = size == "compact"
+    ns.RefreshAll()
+end
+
+local NEXT_SIZE = { full = "compact", compact = "mini", mini = "full" }
+function ns.CyclePanelSize()
+    ns.SetPanelSize(NEXT_SIZE[ns.PanelSize()])
+end
+
+-- lay the header out for the size (only when it changes)
+local function Layout(mini)
+    if frame.mini == mini then return end
+    frame.mini = mini
+    local holder = frame.holder
+    holder:ClearAllPoints()
+    levelText:ClearAllPoints()
+    pctText:ClearAllPoints()
+    frame.ring:SetShown(not mini)
+    frame.portrait:SetShown(not mini)
+    barText:SetShown(not mini)
+    scroll:SetShown(not mini)
+    if mini then
+        frame:SetWidth(MINI_WIDTH)
+        ns.SetFont(levelText, 12, "", true)
+        ns.SetFont(pctText, 11, "", true)
+        levelText:SetPoint("LEFT", 9, 0)
+        pctText:SetPoint("RIGHT", -24, 0)
+        holder:SetPoint("LEFT", levelText, "RIGHT", 7, 0)
+        holder:SetPoint("RIGHT", pctText, "LEFT", -7, 0)
+        holder:SetHeight(8)
+        thumb:Hide()
+        if quickBar then quickBar:Hide() end
+        frame.size:ClearAllPoints()
+        frame.size:SetPoint("RIGHT", -4, 0)
+        frame.size.text:SetText("+")
+    else
+        frame:SetWidth(WIDTH)
+        ns.SetFont(levelText, 13, "", true)
+        ns.SetFont(pctText, 13, "", true)
+        levelText:SetPoint("LEFT", frame.ring, "RIGHT", 6, 0)
+        pctText:SetPoint("TOPRIGHT", -PAD - 16, -10)
+        holder:SetPoint("TOPLEFT", PAD, -30)
+        holder:SetSize(INNER, 14)
+        frame.size:ClearAllPoints()
+        frame.size:SetPoint("TOPRIGHT", -4, -6)
+        frame.size.text:SetText("-")
+    end
+end
+
 function ns.UpdatePanel()
     if not frame or not frame:IsShown() then return end
     local level = UnitLevel("player")
+    local mini = ns.db.miniPanel and true or false
+    Layout(mini)
     UpdateHeader(level)
+    if mini then
+        frame:SetHeight(MINI_HEIGHT)
+        return
+    end
     view:Begin()
     for _, section in ipairs(ns.OrderedSections()) do
         local writer = SectionWriter()
@@ -383,11 +447,13 @@ local function Build()
         end)
     end
     local ring = frame:CreateTexture(nil, "BORDER")
+    frame.ring = ring
     ring:SetSize(20, 20)
     ring:SetPoint("TOPLEFT", PAD - 2, -6)
     ring:SetColorTexture(unpack(ns.color.gold))
     Round(ring)
     local portrait = frame:CreateTexture(nil, "ARTWORK")
+    frame.portrait = portrait
     portrait:SetPoint("TOPLEFT", ring, "TOPLEFT", 1, -1)
     portrait:SetPoint("BOTTOMRIGHT", ring, "BOTTOMRIGHT", -1, 1)
     Round(portrait)
@@ -405,6 +471,7 @@ local function Build()
     -- rested bar sits behind the XP bar, showing how far rested XP reaches
     local holder = ns.CreateBar(frame, INNER, 14, { 0.30, 0.50, 0.95 })
     holder:SetPoint("TOPLEFT", PAD, -30)
+    frame.holder = holder
     restBar = holder.bar
     restBar:SetStatusBarColor(0.30, 0.50, 0.95, 0.45)
     holder.left:Hide()
@@ -427,6 +494,33 @@ local function Build()
     xpBar:SetMinMaxValues(0, 1)
     barText = ns.Text(xpBar, 10, ns.color.text, "OUTLINE")
     barText:SetPoint("CENTER")
+
+    -- the size switch in the corner: full, compact, mini
+    frame.size = ns.CreateButton(frame, "-", 16, 16, function() ns.CyclePanelSize() end)
+    frame.size:SetPoint("TOPRIGHT", -4, -6)
+    frame.size:HookScript("OnEnter", function(self)
+        local nextSize = NEXT_SIZE[ns.PanelSize()]
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText("Panel size", 1, 1, 1)
+        GameTooltip:AddLine(format("Now %s. Click for %s.", ns.PanelSize(), nextSize), 0.8, 0.8, 0.8)
+        GameTooltip:AddLine("Full, compact, or mini: just your level and XP bar. Hide it altogether in Settings.", 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    frame.size:HookScript("OnLeave", function() GameTooltip:Hide() end)
+    -- the mini panel's numbers, on the bar's tooltip
+    holder:EnableMouse(true)
+    holder:SetScript("OnEnter", function(self)
+        if not ns.db.miniPanel then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(levelText:GetText() and ("Level " .. levelText:GetText()) or "Level", 1, 1, 1)
+        local text = barText:GetText()
+        if text then GameTooltip:AddLine(text, 0.9, 0.9, 0.9) end
+        local rested = GetXPExhaustion and GetXPExhaustion()
+        if rested and rested > 0 then GameTooltip:AddLine("Rested: " .. ns.Comma(rested), 0.45, 0.62, 1) end
+        GameTooltip:AddLine("Click the + for the full panel.", 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+    end)
+    holder:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
 -- In combat the panel steps aside for the Cooldown Manager: hidden, or faded
