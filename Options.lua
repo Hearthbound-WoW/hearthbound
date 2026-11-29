@@ -536,6 +536,10 @@ local function BuildSettingsPage(page)
         "In combat, a thin bar under each enemy's nameplate, filled to your threat: red - you have aggro, yellow - you're losing it (or about to pull it off someone), green - it's on someone else. The plate itself isn't changed. Needs the game's enemy nameplates on (V). Try it: target an enemy and type /hb plates test.")
     col:Check("Health bar in the threat colour", "threatHealth",
         "In a fight, the enemy's health bar turns the threat bar's colour too: red - you have aggro, yellow - you're losing it, green - it's on someone else. (Hearthbound's nameplates only.)")
+    col:Check("Stack nameplates when you pull a lot", "plateStacking",
+        "When a lot of mobs are pulled, their nameplates stack on top of each other with a small gap between each, instead of piling up - click one to target it. (The game's own stacking nameplates; what you had before comes back when this is off. Changes out of combat.)")
+    col:Slider("Space between stacked nameplates", "plateStackGap",
+        "How far apart stacked nameplates sit, in plate heights: lower is tighter.", 0.8, 2, 0.05, "%.2f")
     col:Check("Health % on my unit frames", "unitFramePercent",
         "Your health, your target's and your focus's as a % in the middle of the health bar on the game's own player, target and focus frames.")
     col:Check("Hide the threat glow on my unit frames", "hideFrameThreat",

@@ -92,7 +92,8 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Sleek smoked-glass windows with soft shadows, an accent line in your theme's
   colour and a clean modern font (or the game's own, in Settings)
 - One shell window with a tab rail, menu column and content panel
-- Optional Hearthbound-styled nameplates with threat colours
+- Optional Hearthbound-styled nameplates with threat colours, raid markers above them,
+  and stacking (a setting) so a big pull's plates sit a small gap apart, each clickable
 - Health % in the middle of your player, target and focus frames (a setting)
 - Rares near you at the top of the quest targets window, ready to target and mark
 - Minimap button, welcome-back summary on login, first-time setup wizard
