@@ -454,6 +454,8 @@ SlashCmdList.HEARTHBOUND = function(input)
         ns.CardsDebug()
     elseif cmd == "plates debug" then
         if ns.ThreatPlatesDebug then ns.ThreatPlatesDebug() end
+    elseif cmd == "plates stack" then
+        if ns.PlateStackDebug then ns.PlateStackDebug() end
     elseif cmd == "plates markers" then
         if ns.PlateMarkersDebug then ns.PlateMarkersDebug() end
     elseif cmd == "plates test" or cmd == "plates" then

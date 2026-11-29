@@ -1021,6 +1021,7 @@ end
 ---------------------------------------------------------------------------
 local stackPending = false
 local sizedByUs, gameSize = false, nil
+local sizeError -- why the game wouldn't take our plate size (for /hb plates stack)
 
 local function PlateSize()
     local np = C_NamePlate
@@ -1030,7 +1031,8 @@ local function PlateSize()
             local w, h = Safe(np.GetNamePlateEnemySize)
             if type(w) == "number" and type(h) == "number" then gameSize = { w, h } end
         end
-        if pcall(np.SetNamePlateEnemySize, HIT_W, HIT_H) then sizedByUs = true end
+        local ok, err = pcall(np.SetNamePlateEnemySize, HIT_W, HIT_H)
+        sizedByUs, sizeError = ok, (not ok) and tostring(err) or nil
     elseif sizedByUs then
         -- our style off: the game's own size back
         sizedByUs = false
@@ -1071,6 +1073,45 @@ local function ApplyStacking()
     PlateSize()
 end
 ns.ApplyPlateStacking = ApplyStacking -- (and for the tests)
+
+-- /hb plates stack: what stacking needs from this client, and what it says
+function ns.PlateStackDebug()
+    local P = function(t) ns.Print("|cff999999plates|r " .. t) end
+    local function Show(v) if Secret(v) then return "hidden" end return tostring(v) end
+    P(format("stacking %s, gap %s; our plate %dx%d, the game's sized to %dx%d: %s", ns.db.plateStacking and "on" or "off",
+        Show(ns.db.plateStackGap), W, HP_H, HIT_W, HIT_H,
+        not (C_NamePlate and C_NamePlate.SetNamePlateEnemySize) and "|cffff6666this client has no way to size them|r"
+            or (sizedByUs and "done" or ("|cffff6666refused|r" .. (sizeError and (" - " .. sizeError) or "")))))
+    -- the game's own plates on screen, as big as they really are
+    local sizes = {}
+    for plate, unit in pairs(unitOf) do
+        if #sizes < 4 and plate.GetSize then
+            local w, h = plate:GetSize()
+            sizes[#sizes + 1] = format("%s %sx%s", unit, Show(w and math.floor(w + 0.5)), Show(h and math.floor(h + 0.5)))
+        end
+    end
+    P("the game's plates: " .. (#sizes > 0 and table.concat(sizes, ", ") or "none showing (press V, near some enemies)"))
+    -- every nameplate setting this client has about stacking and overlap, with its value
+    local found = {}
+    local list = (C_Console and C_Console.GetAllCommands and Safe(C_Console.GetAllCommands))
+        or (ConsoleGetAllCommands and Safe(ConsoleGetAllCommands)) or {}
+    for _, c in ipairs(type(list) == "table" and list or {}) do
+        local name = type(c) == "table" and c.command or c
+        if type(name) == "string" then
+            local lower = name:lower()
+            if lower:find("nameplate", 1, true) and (lower:find("motion") or lower:find("stack") or lower:find("overlap")) then
+                found[#found + 1] = name .. "=" .. Show(GetCV(name))
+            end
+        end
+    end
+    if #found == 0 then
+        for _, name in ipairs({ "nameplateMotion", "nameplateOverlapV", "nameplateOverlapH" }) do
+            found[#found + 1] = name .. "=" .. Show(GetCV(name))
+        end
+    end
+    table.sort(found)
+    P("the client's stacking settings: " .. table.concat(found, ", "))
+end
 
 ---------------------------------------------------------------------------
 -- Your unit frames: the health % in the middle of their health bars (a setting)
