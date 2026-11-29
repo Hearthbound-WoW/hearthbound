@@ -334,20 +334,32 @@ fire("RAID_TARGET_UPDATE")
 check("...a client that can't: the game's icon comes onto our plate",
       L.eval("function(d2) return W_RTF2:GetParent() == d2.raidFrame end")(d2))
 
-# stacking: the game's own stacking nameplates, a small gap apart, a setting; what you had comes back
+# stacking: the game's own stacking nameplates, a small gap apart, on by default; what you had comes back
 L.execute("""
 CV = { nameplateMotion = "0", nameplateOverlapV = "1.1" }
 C_CVar = { GetCVar = function(k) return CV[k] end, SetCVar = function(k, v) CV[k] = tostring(v) return true end }
 InCombatLockdown = function() return MOCK.inCombat == true end
+PSIZE = { 110, 45 }
+C_NamePlate.SetNamePlateEnemySize = function(w, h) PSIZE = { w, h } end
+C_NamePlate.GetNamePlateEnemySize = function() return PSIZE[1], PSIZE[2] end
 """)
-check("stacking is off by default (the game's setting left alone)", not ns.db.plateStacking and G.CV.nameplateMotion == "0")
-ns.db.plateStacking, ns.db.plateStackGap = True, 1.2
+check("stacking is on by default", ns.db.plateStacking is True)
+ns.db.plateStackWas = None  # (what you had before: noted from the pretend game settings above, as on a first login)
+ns.db.plateStackGap = 1.2
 ns.RefreshAll()
 check("on: pulled mobs' plates stack", G.CV.nameplateMotion == "1", G.CV.nameplateMotion)
 check("...a small gap apart (the setting)", G.CV.nameplateOverlapV == "1.20", G.CV.nameplateOverlapV)
+check("...the game's invisible plates sized to ours: an even stack, and a click lands on the bar you meant",
+      G.PSIZE[1] == 138 and G.PSIZE[2] == 44, list(G.PSIZE.values()))
+L.eval("function() NamePlateDriverFrame = NamePlateDriverFrame end")()
+ns.db.hbPlates = False
+ns.RefreshAll()
+check("our style off: the game's own plate size back", G.PSIZE[1] == 110 and G.PSIZE[2] == 45, list(G.PSIZE.values()))
+ns.db.hbPlates = True
+ns.RefreshAll()
 ns.db.plateStacking = False
 ns.RefreshAll()
-check("off: what you had before comes back", G.CV.nameplateMotion == "0" and G.CV.nameplateOverlapV == "1.1",
+check("stacking off: what you had before comes back", G.CV.nameplateMotion == "0" and G.CV.nameplateOverlapV == "1.1",
       (G.CV.nameplateMotion, G.CV.nameplateOverlapV))
 L.execute("MOCK.inCombat = true")
 ns.db.plateStacking = True
@@ -356,8 +368,6 @@ check("switched on in a fight: waits (the game may refuse then)", G.CV.nameplate
 L.execute("MOCK.inCombat = false")
 fire("PLAYER_REGEN_ENABLED")
 check("...and applies once the fight's over", G.CV.nameplateMotion == "1")
-ns.db.plateStacking = False
-ns.RefreshAll()
 errs = [str(e)[:200] for e in list(G.MOCK.errors.values())]
 check("no errors", not errs, errs[:3])
 

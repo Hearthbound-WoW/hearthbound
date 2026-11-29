@@ -95,7 +95,7 @@ ns.defaults = {
     hbPlates = true,          -- nameplates drawn in the addon's style (NamePlates.lua)
     threatPlates = true,         -- a threat bar under enemy nameplates in combat
     threatHealth = true,         -- ...and the health bar in its colour, so aggro shows at a glance
-    plateStacking = false,       -- pulled mobs' nameplates stack, a small gap apart (NamePlates.lua)
+    plateStacking = true,        -- pulled mobs' nameplates stack, a small gap apart (NamePlates.lua)
     plateStackGap = 1.1,         -- ...that far apart, in plate heights
     unitFramePercent = false,    -- your health % in the middle of your player, target and focus frames' health bars
     hideFrameThreat = true,      -- hide the game's red threat glow on your own unit frames
@@ -367,6 +367,11 @@ ns.On("ADDON_LOADED", function(_, name)
     if not HearthboundDB.cardsQuietApplied then
         HearthboundDB.cardPopups, HearthboundDB.cardChat, HearthboundDB.cardSounds = false, false, false
         HearthboundDB.cardsQuietApplied = true
+    end
+    -- nameplate stacking used to be off by default: switch it on once for existing settings
+    if not HearthboundDB.plateStackOnApplied then
+        HearthboundDB.plateStacking = true
+        HearthboundDB.plateStackOnApplied = true
     end
     HearthboundCharDB = HearthboundCharDB or {}
     HearthboundCharDB.owner = Owner() -- lets the backup find this character's data

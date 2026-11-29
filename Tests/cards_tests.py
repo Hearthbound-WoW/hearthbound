@@ -74,6 +74,12 @@ check("...with no pop-up", popup is None or not popup._shown)
 said = [str(m) for m in list(G.MOCK.printed.values())[printed_before:]]
 check("...and no chat line", not any("New card" in m for m in said), said)
 
+# (nameplate stacking: on by default now, and switched on once for settings that had it off)
+L, ns, errors = boot("{ plateStacking = false }")
+check("existing settings with nameplate stacking off: switched on once", ns.db.plateStacking is True)
+L, ns, errors = boot("{ plateStacking = false, plateStackOnApplied = true }")
+check("...and off again if you turn it off after that", ns.db.plateStacking is False)
+
 # switched back on: it stays on next time
 L, ns, errors = boot("{ cards = true, cardPopups = true, cardsQuietApplied = true }")
 check("one you switch back on stays on", ns.db.cardPopups is True)
