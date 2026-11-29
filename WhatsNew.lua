@@ -10,6 +10,10 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.13.1", items = {
+        { "Find the quest you're missing",
+          "A guide step you can't take yet because it needs another quest first: click it, and the quest you're missing is marked on your map and minimap, with the arrow pointing there (its giver, where to do it, or its hand-in). The guide card shows it on a Missing first line, and right-clicking the step lists the whole chain to choose from." },
+    } },
     { version = "0.13.0", items = {
         { "Dungeon pick-ups",
           "A guide of its own for collecting a dungeon's quests, in a window beside your levelling guide: everything each quest needs done first, in order, nearest stop first, then the entrance. The arrow follows it while it's open, and your place in the levelling guide never moves. Open it from a dungeon's page (Open the pick-up guide), the guide's ... menu, or /hb pickup." },
