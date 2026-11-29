@@ -42,6 +42,8 @@ local REACTION = {
 }
 -- sizes of our plate
 local W, HP_H = 130, 16
+local HIT_W, HIT_H = W + 8, 44 -- the game's (invisible) enemy plate, sized to ours: what a click lands on,
+                               -- and what stacked plates are spaced by (name line, bar and cast bar)
 local RAID_SIZE = 20
 local THREAT_H, CAST_H = 2, 8   -- (the threat line runs along the bottom of the health bar)
 local SMOOTH = 8                -- how fast the health bar slides to the new value (per second)
@@ -1009,12 +1011,38 @@ local function UnitFrameGlows()
 end
 
 ---------------------------------------------------------------------------
--- Stacking (a setting): when a lot of mobs are pulled, their plates stack a small gap
--- apart instead of piling on top of each other - the game's own stacking nameplates
--- (nameplateMotion), with the gap from Settings (nameplateOverlapV, in plate heights).
--- What you had before is put back when it's switched off. Changed out of combat only.
+-- Stacking (a setting, on by default): when more than one mob is pulled, their plates
+-- stack one above another a small gap apart instead of piling up - the game's own
+-- stacking nameplates (nameplateMotion), with the gap from Settings (nameplateOverlapV,
+-- in plate heights). What you had before is put back when it's switched off.
+-- With Hearthbound's plates, the game's own (invisible) enemy plates are sized to ours,
+-- so the stack is evenly spaced and a click on a bar targets that mob, not a neighbour.
+-- All changed out of combat only (the game may refuse it in a fight).
 ---------------------------------------------------------------------------
 local stackPending = false
+local sizedByUs, gameSize = false, nil
+
+local function PlateSize()
+    local np = C_NamePlate
+    if not (np and np.SetNamePlateEnemySize) then return end
+    if Styled() then
+        if not gameSize and np.GetNamePlateEnemySize then
+            local w, h = Safe(np.GetNamePlateEnemySize)
+            if type(w) == "number" and type(h) == "number" then gameSize = { w, h } end
+        end
+        if pcall(np.SetNamePlateEnemySize, HIT_W, HIT_H) then sizedByUs = true end
+    elseif sizedByUs then
+        -- our style off: the game's own size back
+        sizedByUs = false
+        if gameSize then
+            pcall(np.SetNamePlateEnemySize, gameSize[1], gameSize[2])
+        else
+            local driver = rawget(_G, "NamePlateDriverFrame")
+            if driver and driver.UpdateNamePlateOptions then pcall(driver.UpdateNamePlateOptions, driver) end
+        end
+        gameSize = nil
+    end
+end
 local function GetCV(name)
     if C_CVar and C_CVar.GetCVar then return Safe(C_CVar.GetCVar, name) end
     return GetCVar and Safe(GetCVar, name)
@@ -1040,6 +1068,7 @@ local function ApplyStacking()
         if was.overlap then SetCV("nameplateOverlapV", was.overlap) end
         ns.db.plateStackWas = nil
     end
+    PlateSize()
 end
 ns.ApplyPlateStacking = ApplyStacking -- (and for the tests)
 
@@ -1278,6 +1307,15 @@ table.insert(ns.inits, function()
         if stackPending then ApplyStacking() end
     end)
     ns.On("PLAYER_REGEN_DISABLED", function() UpdateAll("threat") end)
+    -- the game works its plates' size out again now and then (its own settings): ours back after
+    local driver = rawget(_G, "NamePlateDriverFrame")
+    if driver and driver.UpdateNamePlateOptions and hooksecurefunc then
+        hooksecurefunc(driver, "UpdateNamePlateOptions", function()
+            if Styled() then
+                if InCombatLockdown and InCombatLockdown() then stackPending = true else PlateSize() end
+            end
+        end)
+    end
     ns.On("PLAYER_ENTERING_WORLD", function()
         UnitFrameGlows()
         UnitFramePercents()
