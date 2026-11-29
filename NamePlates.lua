@@ -12,7 +12,7 @@ local ADDON_NAME, ns = ...
 --     it (or about to pull it off someone), green - it's on someone else
 --   the cast bar under that: the spell's icon and name (gold - you can interrupt it)
 --   your target: a gold border and glow; the other plates dim a little
---   the raid marker above it all; your debuffs above the name
+--   the raid marker left of the bar, over everything; your debuffs above the name
 --   stacking (a setting): when a lot of mobs are pulled their plates stack, a small
 --     gap apart, instead of piling up - click one to target it (the game's own stacking)
 -- With it off, the game's plates stay, with just the threat bar under them.
@@ -357,9 +357,10 @@ local function Build(plate)
     d.name:SetPoint("RIGHT", d, "RIGHT", 0, 0)
     d.name:SetJustifyH("LEFT")
     d.name:SetWordWrap(false)
-    -- the raid marker: above the plate, over everything on it (placed in Raid)
+    -- the raid marker: left of the bar, over everything on the plate
     d.raidFrame = CreateFrame("Frame", nil, d)
     d.raidFrame:SetSize(RAID_SIZE, RAID_SIZE)
+    d.raidFrame:SetPoint("RIGHT", d, "LEFT", -4, 0)
     d.raidFrame:SetFrameLevel(base + 8)
     d.raid = d.raidFrame:CreateTexture(nil, "OVERLAY")
     d.raid:SetAllPoints()
@@ -587,10 +588,11 @@ local function MoveRaid(plate, d)
             f.hbHome = { parent = f:GetParent(), points = {} }
             for i = 1, (f.GetNumPoints and f:GetNumPoints() or 0) do f.hbHome.points[i] = { f:GetPoint(i) } end
         end
-        if f:GetParent() ~= d.raidFrame then f:SetParent(d.raidFrame) end
+        f:SetAlpha(1)
+        if f:GetParent() == d.raidFrame then return true end -- (there already: checked every second)
+        f:SetParent(d.raidFrame)
         f:ClearAllPoints()
         f:SetPoint("CENTER", d.raidFrame, "CENTER", 0, 0)
-        f:SetAlpha(1)
         if f.SetFrameLevel then f:SetFrameLevel(d.raidFrame:GetFrameLevel() + 1) end
         return true
     end
@@ -611,14 +613,8 @@ local function RaidIcon(tex, i)
     tex:SetTexCoord(col / 4, (col + 1) / 4, row / 4, (row + 1) / 4)
 end
 
--- the raid marker, centred above the plate: above the name, or above the debuffs when
--- there are some (d.auraRow: ours, or the game's moved onto the plate)
+-- the raid marker, left of the bar
 local function Raid(d, unit)
-    local row = d.auraRow
-    local above = 15
-    if row and row:IsShown() then above = 16 + math.max(ICON_H, row:GetHeight() or 0) + 3 end
-    d.raidFrame:ClearAllPoints()
-    d.raidFrame:SetPoint("BOTTOM", d, "TOP", 0, above)
     local plate = d:GetParent()
     local i = GetRaidTargetIndex and Raw(GetRaidTargetIndex, unit)
     if Secret(i) then
@@ -869,13 +865,11 @@ local function Update(unit, what)
             Try(function()
                 if MoveAuras(plate, d) then
                     d.debuffs:Hide() -- the game's own debuffs are on the plate instead
-                    d.auraRow = GameAuras(plate)
                 else
                     FillDebuffs(d.debuffs, Safe(UnitCanAttack, "player", unit) == true and MyDebuffs(unit) or {})
-                    d.auraRow = d.debuffs
                 end
             end)
-            Try(Raid, d, unit) -- (after the debuffs: it goes above them)
+            Try(Raid, d, unit)
         end
         d.status = status
         PaintThreat(d.threat, status, pct)
@@ -1211,7 +1205,16 @@ table.insert(ns.inits, function()
         ns.On(e, OnUnit(function(d, unit) Try(Cast, d, unit) end))
     end
     ns.On("UNIT_AURA", function(_, unit) if unit and unit:find("^nameplate") then Update(unit) end end)
-    ns.On("RAID_TARGET_UPDATE", function() EachPlate(function(unit, plate) if plate.hb then Raid(plate.hb, unit) end end) end)
+    -- a marker placed or taken off: now, and again a moment later (the game may only have
+    -- caught up with it then - it used to show only once you re-targeted)
+    local function Markers()
+        EachPlate(function(unit, plate) if plate.hb and plate.hb:IsShown() then Try(Raid, plate.hb, unit) end end)
+    end
+    ns.On("RAID_TARGET_UPDATE", function()
+        Markers()
+        C_Timer.After(0.1, Markers)
+        C_Timer.After(0.5, Markers)
+    end)
     ns.On("UNIT_THREAT_LIST_UPDATE", function(_, unit) if unit and unit:find("^nameplate") then Update(unit, "threat") end end)
     ns.On("UNIT_THREAT_SITUATION_UPDATE", function() UpdateAll("threat") end)
     ns.On("PLAYER_TARGET_CHANGED", function()
@@ -1253,6 +1256,7 @@ table.insert(ns.inits, function()
         if sweepElapsed >= 1 then
             sweepElapsed = 0
             Sweep()
+            if Styled() then Markers() end -- (and every second, in case an update was missed)
         end
         if hpElapsed >= 0.1 and Styled() then
             hpElapsed = 0

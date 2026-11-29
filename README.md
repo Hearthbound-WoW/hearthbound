@@ -92,7 +92,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Sleek smoked-glass windows with soft shadows, an accent line in your theme's
   colour and a clean modern font (or the game's own, in Settings)
 - One shell window with a tab rail, menu column and content panel
-- Optional Hearthbound-styled nameplates with threat colours, raid markers above them,
+- Optional Hearthbound-styled nameplates with threat colours, raid markers beside them,
   and stacking (a setting) so a big pull's plates sit a small gap apart, each clickable
 - Each nameplate's health on its bar: the number on the left, the % on the right (and, as a
   setting, a % on your player, target and focus frames)

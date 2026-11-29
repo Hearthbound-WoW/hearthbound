@@ -268,15 +268,20 @@ check("...a big one shortened (15.4k), with its % on the right", d4.hpNum._text 
 check("the health bar is 16 pixels tall", d1._h == 16, d1._h)
 check("the raid marker is drawn above the rest of the plate", d1.raidFrame._level > d1.frame._level,
       (d1.raidFrame._level, d1.frame._level))
-L.eval("function(rf) rf.SetPoint = function(self, ...) self._pt = { ... } end end")(d1.raidFrame)
+src = open(os.path.join(ADDON, "NamePlates.lua"), encoding="utf-8").read()
+check("...left of the bar", 'd.raidFrame:SetPoint("RIGHT", d, "LEFT", -4, 0)' in src)
+# a marker the game only catches up with just after telling us: it shows a moment later,
+# without re-targeting
+L.eval("function() GetRaidTargetIndex = function(u) return u == 'nameplate1' and 8 or nil end end")()
 fire("RAID_TARGET_UPDATE")
-pt = d1.raidFrame._pt
-check("...centred above the plate, clear of the name line", pt is not None and pt[1] == "BOTTOM" and pt[3] == "TOP"
-      and pt[4] == 0 and pt[5] >= 15, pt and list(pt.values()))
-L.eval("function(d) d.auraRow = d.debuffs d.debuffs:Show() d.debuffs:SetHeight(14) end")(d1)
+check("(nameplate2: no marker)", not d2.raid._shown)
+L.eval("function() GetRaidTargetIndex = function(u) return (u == 'nameplate1' and 8) or (u == 'nameplate2' and 7) or nil end end")()
+G.MOCK.RunTimers()
+check("a new marker shows a moment after it's placed, no re-targeting needed", d2.raid._shown and d2.raid._raid == 7,
+      (d2.raid._shown, d2.raid._raid))
+L.eval("function() GetRaidTargetIndex = function(u) return u == 'nameplate1' and 8 or nil end end")()
 fire("RAID_TARGET_UPDATE")
-pt = d1.raidFrame._pt
-check("...and above the debuffs when there are some", pt is not None and pt[5] >= 16 + 14, pt and list(pt.values()))
+check("...and goes when it's taken off", not d2.raid._shown)
 
 # a client that hides which marker a unit has: the game's own marker icon is moved onto our plate
 L.eval("""function(ns, p1, d1)
