@@ -30,6 +30,7 @@ ns.defaults = {
     showQuestLog = true,
     showZones = true,
     compactPanel = false,
+    miniPanel = false, -- the panel as one slim row: level, XP bar and % (Panel.lua)
     theme = "warrior",
     modernFont = true, -- Barlow in Hearthbound's windows; off: the game's own font (Widgets.lua)
     panelOpacity = 0.92,
@@ -467,6 +468,17 @@ SlashCmdList.HEARTHBOUND = function(input)
         ns.QuestTargetsProbe()
     elseif cmd == "targets" then
         ns.ToggleQuestTargets()
+    elseif cmd == "panel" or cmd:sub(1, 6) == "panel " then
+        local size = cmd:sub(7)
+        if size == "hide" or size == "show" then
+            ns.db.xp = size == "show"
+            ns.RefreshAll()
+            ns.Print("Levelling panel " .. (ns.db.xp and "shown." or "hidden - |cffc79c6e/hb panel show|r brings it back."))
+        elseif size == "full" or size == "compact" or size == "mini" then
+            ns.SetPanelSize(size)
+        else
+            ns.CyclePanelSize()
+        end
     elseif cmd == "pickup" or cmd:sub(1, 7) == "pickup " then
         ns.DungeonPickupCommand(cmd:sub(8))
     elseif cmd == "nearby" then
@@ -517,6 +529,7 @@ SlashCmdList.HEARTHBOUND = function(input)
         ns.Print("/hb guide arrow debug | flip - what the arrow sees | turn it round if it points backwards")
         ns.Print("/hb debug | export | import - debug report, settings profiles")
         ns.Print("/hb mem - this addon's memory and whether it's really growing")
+        ns.Print("/hb panel [full | compact | mini | hide | show] - the levelling panel's size (no word: the next size)")
         ns.Print("/hb targets - show or hide the quest targets window")
         ns.Print("/hb pickup [dungeon] - a guide to a dungeon's quests and what comes first, beside your route")
         ns.Print("/hb targets debug - list what the quest targets window can see")

@@ -546,6 +546,8 @@ local function BuildSettingsPage(page)
         "Buttons along the bottom of the panel to open Quests, Dungeons, Stats, Journey, Alts, Cards and Settings, and to toggle the targets window, the guide and compact mode.")
     col:Check("Compact panel", "compactPanel",
         "A slimmer panel: the XP bar, XP per hour and time to level, plus the most useful line from each section.")
+    col:Check("Mini panel", "miniPanel",
+        "The smallest panel: one slim row with your level, the XP bar and how far through it you are (hover the bar for the numbers). The button in the panel's corner switches between full, compact and mini, as does /hb panel.")
     col:Check("Hide panel in combat", "combatHide",
         "Gets the panel out of the way during fights (the Cooldown Manager covers combat). It comes back when combat ends.")
     col:Check("Fade instead of hiding", "combatFade", "Keep the panel faintly visible in combat rather than hiding it.")
