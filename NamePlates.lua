@@ -1061,13 +1061,20 @@ local function ApplyStacking()
     local was = ns.db.plateStackWas
     if ns.db.plateStacking then
         if not was then
-            ns.db.plateStackWas = { motion = GetCV("nameplateMotion"), overlap = GetCV("nameplateOverlapV") }
+            ns.db.plateStackWas = { motion = GetCV("nameplateMotion"), overlap = GetCV("nameplateOverlapV"),
+                                    overlapH = GetCV("nameplateOverlapH") }
+        elseif was.overlapH == nil then
+            was.overlapH = GetCV("nameplateOverlapH") or false -- (noted before this setting was ours)
         end
         SetCV("nameplateMotion", "1")
         SetCV("nameplateOverlapV", format("%.2f", ns.db.plateStackGap or 1.1))
+        -- plates that overlap at all side to side stack (the game's own limit lets ones less
+        -- than 80% across each other sit half on top of each other)
+        SetCV("nameplateOverlapH", "1.05")
     elseif was then
         SetCV("nameplateMotion", was.motion or "0")
         if was.overlap then SetCV("nameplateOverlapV", was.overlap) end
+        if was.overlapH then SetCV("nameplateOverlapH", was.overlapH) end
         ns.db.plateStackWas = nil
     end
     PlateSize()
