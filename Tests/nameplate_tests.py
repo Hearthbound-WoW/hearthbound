@@ -283,59 +283,56 @@ L.eval("function() GetRaidTargetIndex = function(u) return u == 'nameplate1' and
 fire("RAID_TARGET_UPDATE")
 check("...and goes when it's taken off", not d2.raid._shown)
 
-# a client that hides which marker a unit has: the game's own marker icon is moved onto our plate
+# the game's own marker icon: it stays on the game's plate (the game shows it, hides it and
+# picks the marker), seen through the faded-out game plate, kept left of our bar
 L.eval("""function(ns, p1, d1)
     p1.UnitFrame.RaidTargetFrame = CreateFrame("Frame", nil, p1.UnitFrame)
     W_RTF = p1.UnitFrame.RaidTargetFrame
     W_RTF.SetPoint = function(self, ...) self._pt = { ... } end -- (where it was last put)
+    W_RTF.SetIgnoreParentAlpha = function(self, v) self._ignore = v end
     W_RTF.RaidTargetIcon = W_RTF:CreateTexture()
     local was = ns.IsSecret
     ns.IsSecret = function(v) return v == "SECRET" or (was and was(v)) end
     GetRaidTargetIndex = function(u) return u == "nameplate1" and "SECRET" or nil end
 end""")(ns, p1, d1)
 fire("RAID_TARGET_UPDATE")
-on_plate = L.eval("function(d) return W_RTF:GetParent() == d.raidFrame end")(d1)
-check("marker hidden from addons: the game's own icon is shown on our plate", on_plate and not d1.raid._shown,
-      (on_plate, d1.raid._shown, d1.raidSource))
-check("...over everything on it", L.eval("function(d) return W_RTF:GetFrameLevel() > d.frame:GetFrameLevel() end")(d1))
-# the game lays its plate out again and moves its icon: it's put straight back, so it never wanders
+rtf = G.W_RTF
+check("the game's own marker icon is used", L.eval("function(d) return W_RTF.hbOn == d end")(d1) and not d1.raid._shown,
+      d1.raidSource)
+check("...left on the game's plate (the game runs it)", L.eval("function(p1) return W_RTF:GetParent() == p1.UnitFrame end")(p1))
+check("...seen through the game's faded-out plate", rtf._ignore is True)
+check("...beside our bar, our marker's size, over our plate",
+      L.eval("function(d) return W_RTF._pt[1] == 'CENTER' and W_RTF._pt[2] == d.raidFrame end")(d1)
+      and rtf._w == 20 and rtf._h == 20 and L.eval("function(d) return W_RTF:GetFrameLevel() > d.frame:GetFrameLevel() end")(d1))
 L.eval("function(p1) W_RTF:SetPoint('TOPLEFT', p1.UnitFrame, 'TOPLEFT', 30, -2) end")(p1)
-back = L.eval("function(d) return W_RTF._pt[1] == 'CENTER' and W_RTF._pt[2] == d.raidFrame end")(d1)
-check("the game moving its icon: it's put straight back beside our bar", back)
-L.eval("function(p1) W_RTF:SetParent(p1.UnitFrame) end")(p1)
-back = L.eval("function(d) return W_RTF:GetParent() == d.raidFrame and W_RTF._pt[2] == d.raidFrame end")(d1)
-check("...and taking it back to its own plate: the same", back)
-check("...our marker's size", L.eval("function() return W_RTF._w == 20 and W_RTF._h == 20 end")())
-# clicking off a target: the game may hide or fade its own icon on plates that aren't your
-# target - while there's a marker (hidden from us, but there), it stays shown on ours
+check("the game moving it: straight back in its place, so it never wanders",
+      L.eval("function(d) return W_RTF._pt[1] == 'CENTER' and W_RTF._pt[2] == d.raidFrame end")(d1))
 L.eval("function() W_RTF:Hide() end")()
-check("the game hiding its icon's frame (you clicked off): still shown on our plate", G.W_RTF._shown)
-L.eval("function() W_RTF.RaidTargetIcon:Hide() end")()
-check("...the game hiding the icon itself: still shown", G.W_RTF.RaidTargetIcon._shown)
-L.eval("function() W_RTF:SetAlpha(0) end")()
-check("...the game fading it: still shown", G.W_RTF._alpha == 1, G.W_RTF._alpha)
-L.eval("function() GetRaidTargetIndex = function(u) return nil end end")()
-fire("RAID_TARGET_UPDATE")
-L.eval("function() W_RTF:Hide() end")()
-home = L.eval("function(p1) return W_RTF:GetParent() == p1.UnitFrame end")(p1)
-check("the marker taken off: the game's icon goes home and stays hidden", home and not G.W_RTF._shown)
-L.eval("function() GetRaidTargetIndex = function(u) return u == 'nameplate1' and 'SECRET' or nil end end")()
-fire("RAID_TARGET_UPDATE")
-check("...and a marker put on again: back on our plate, shown",
-      L.eval("function(d) return W_RTF:GetParent() == d.raidFrame end")(d1) and G.W_RTF._shown)
+check("the game hiding it: hidden (showing it is the game's call)", not rtf._shown)
+L.eval("function() W_RTF:Show() end")()
+fire("PLAYER_TARGET_CHANGED")
+G.MOCK.RunTimers()
+check("clicking off a target leaves it in place and shown", rtf._shown and
+      L.eval("function(d) return W_RTF._pt[2] == d.raidFrame and W_RTF.hbOn == d end")(d1))
 before = len(G.MOCK.printed)
 L.eval("function(ns) ns.PlateMarkersDebug() end")(ns)
 said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
-check("/hb plates markers says what each plate shows", any("nameplate1" in m and "on our plate" in m for m in said), said)
+check("/hb plates markers says what each plate shows", any("nameplate1" in m and "beside our bar" in m for m in said), said)
 ns.db.hbPlates = False
 ns.RefreshAll()
-home = L.eval("function(p1) return W_RTF:GetParent() == p1.UnitFrame end")(p1)
-check("...and put back on the game's plate when our style is off", home)
+check("our style off: handed back as it was", rtf._ignore is False and
+      L.eval("function(p1) return W_RTF:GetParent() == p1.UnitFrame and W_RTF.hbOn == nil end")(p1))
 ns.db.hbPlates = True
-L.eval("function() GetRaidTargetIndex = function(u) return u == 'nameplate1' and 8 or nil end end")()
 ns.RefreshAll()
+# a client whose icons can't ignore their plate's fade: the icon comes onto our plate instead
+L.eval("""function(p2)
+    p2.UnitFrame.RaidTargetFrame = CreateFrame("Frame", nil, p2.UnitFrame)
+    W_RTF2 = p2.UnitFrame.RaidTargetFrame
+    W_RTF2.SetIgnoreParentAlpha = function() error("not on this client") end
+end""")(p2)
 fire("RAID_TARGET_UPDATE")
-check("the marker told plainly again: ours shows it", d1.raid._shown and d1.raid._raid == 8, (d1.raid._shown, d1.raid._raid))
+check("...a client that can't: the game's icon comes onto our plate",
+      L.eval("function(d2) return W_RTF2:GetParent() == d2.raidFrame end")(d2))
 
 # stacking: the game's own stacking nameplates, a small gap apart, a setting; what you had comes back
 L.execute("""
