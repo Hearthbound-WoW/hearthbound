@@ -1054,6 +1054,19 @@ local function SetCV(name, value)
     if SetCVar then return pcall(SetCVar, name, value) end
 end
 
+-- how big the game's own plates on screen really are (nil when none are showing)
+local function GamePlateSize()
+    for plate in pairs(unitOf) do
+        local w, h = plate.GetWidth and plate:GetWidth(), plate.GetHeight and plate:GetHeight()
+        if not (Secret(w) or Secret(h)) and type(w) == "number" and type(h) == "number" and w > 1 and h > 1 then
+            return w, h
+        end
+    end
+end
+
+local stackUsed = {} -- what stacking was last set to, and the game's plate size it was worked out from
+local warnedStack = false
+
 local function ApplyStacking()
     if not ns.db then return end
     if InCombatLockdown and InCombatLockdown() then stackPending = true return end
@@ -1066,11 +1079,26 @@ local function ApplyStacking()
         elseif was.overlapH == nil then
             was.overlapH = GetCV("nameplateOverlapH") or false -- (noted before this setting was ours)
         end
+        PlateSize() -- (first: the game's plates sized to ours, where it lets us)
         SetCV("nameplateMotion", "1")
-        SetCV("nameplateOverlapV", format("%.2f", ns.db.plateStackGap or 1.1))
-        -- plates that overlap at all side to side stack (the game's own limit lets ones less
-        -- than 80% across each other sit half on top of each other)
-        SetCV("nameplateOverlapH", "1.05")
+        -- The game spaces stacked plates in ITS plate's heights, and only stacks ones that
+        -- overlap side to side by its plate's width. Its plates may not be our size (some
+        -- clients won't let addons change it): worked out from how big they really are, so
+        -- each of ours clears the one below by a small gap - one tidy column - and any
+        -- that overlap at all side to side stack (the game's own limit is 80% of a width).
+        local gap = ns.db.plateStackGap or 1.1
+        local w, h = GamePlateSize()
+        local v = h and math.max(gap, gap * HIT_H / h) or gap
+        local across = w and math.max(1.05, (HIT_W + 2) / w) or 1.05
+        SetCV("nameplateOverlapV", format("%.2f", v))
+        SetCV("nameplateOverlapH", format("%.2f", across))
+        stackUsed.v, stackUsed.h, stackUsed.w, stackUsed.ph = v, across, w, h
+        -- the game not taking it: say so once (the plates would pile up regardless)
+        if not warnedStack and GetCV("nameplateMotion") ~= nil and tostring(GetCV("nameplateMotion")) ~= "1" then
+            warnedStack = true
+            ns.Print("Nameplates: your game didn't switch on stacked nameplates (it kept nameplateMotion at "
+                .. tostring(GetCV("nameplateMotion")) .. "). |cffc79c6e/hb plates stack|r says more.")
+        end
     elseif was then
         SetCV("nameplateMotion", was.motion or "0")
         if was.overlap then SetCV("nameplateOverlapV", was.overlap) end
@@ -1079,14 +1107,28 @@ local function ApplyStacking()
     end
     PlateSize()
 end
+
+-- once a second: the game's plates a different size from what the spacing was worked out
+-- from (the first ones showing after you log in, or the game resizing them) - again
+local function CheckStacking()
+    if not (ns.db and ns.db.plateStacking and Styled()) then return end
+    if InCombatLockdown and InCombatLockdown() then return end
+    local w, h = GamePlateSize()
+    if not h then return end
+    if stackPending or stackUsed.ph == nil or math.abs(h - stackUsed.ph) > 0.5 or math.abs(w - (stackUsed.w or 0)) > 0.5 then
+        ApplyStacking()
+    end
+end
 ns.ApplyPlateStacking = ApplyStacking -- (and for the tests)
 
 -- /hb plates stack: what stacking needs from this client, and what it says
 function ns.PlateStackDebug()
     local P = function(t) ns.Print("|cff999999plates|r " .. t) end
     local function Show(v) if Secret(v) then return "hidden" end return tostring(v) end
-    P(format("stacking %s, gap %s; our plate %dx%d, the game's sized to %dx%d: %s", ns.db.plateStacking and "on" or "off",
-        Show(ns.db.plateStackGap), W, HP_H, HIT_W, HIT_H,
+    P(format("stacking %s, gap %s, set to %s apart and %s across (from the game's plates at %sx%s)",
+        ns.db.plateStacking and "on" or "off", Show(ns.db.plateStackGap), Show(stackUsed.v), Show(stackUsed.h),
+        Show(stackUsed.w and math.floor(stackUsed.w + 0.5)), Show(stackUsed.ph and math.floor(stackUsed.ph + 0.5))))
+    P(format("our plate %dx%d, the game's sized to %dx%d: %s", W, HP_H, HIT_W, HIT_H,
         not (C_NamePlate and C_NamePlate.SetNamePlateEnemySize) and "|cffff6666this client has no way to size them|r"
             or (sizedByUs and "done" or ("|cffff6666refused|r" .. (sizeError and (" - " .. sizeError) or "")))))
     -- the game's own plates on screen, as big as they really are
@@ -1393,6 +1435,7 @@ table.insert(ns.inits, function()
             sweepElapsed = 0
             Sweep()
             if Styled() then Markers() end -- (and every second, in case an update was missed)
+            CheckStacking()
         end
         if hpElapsed >= 0.1 and Styled() then
             hpElapsed = 0
