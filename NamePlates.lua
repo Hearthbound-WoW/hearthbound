@@ -41,7 +41,7 @@ local REACTION = {
     tapped = { 0.58, 0.58, 0.60 },
 }
 -- sizes of our plate
-local W, HP_H = 120, 16
+local W, HP_H = 130, 16
 local RAID_SIZE = 20
 local THREAT_H, CAST_H = 2, 8   -- (the threat line runs along the bottom of the health bar)
 local SMOOTH = 8                -- how fast the health bar slides to the new value (per second)

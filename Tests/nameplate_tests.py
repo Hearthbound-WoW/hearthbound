@@ -265,7 +265,7 @@ check("...a big one shortened (15.4k), with its % on the right", d4.hpNum._text 
       (d4.hpNum._text, d4.hpText._text))
 
 # the bar is 16 high; the raid marker sits above the plate, over everything on it
-check("the health bar is 16 pixels tall", d1._h == 16, d1._h)
+check("the health bar is 16 pixels tall and 130 long", d1._h == 16 and d1._w == 130, (d1._w, d1._h))
 check("the raid marker is drawn above the rest of the plate", d1.raidFrame._level > d1.frame._level,
       (d1.raidFrame._level, d1.frame._level))
 src = open(os.path.join(ADDON, "NamePlates.lua"), encoding="utf-8").read()
