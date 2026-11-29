@@ -536,6 +536,8 @@ local function BuildSettingsPage(page)
         "In combat, a thin bar under each enemy's nameplate, filled to your threat: red - you have aggro, yellow - you're losing it (or about to pull it off someone), green - it's on someone else. The plate itself isn't changed. Needs the game's enemy nameplates on (V). Try it: target an enemy and type /hb plates test.")
     col:Check("Health bar in the threat colour", "threatHealth",
         "In a fight, the enemy's health bar turns the threat bar's colour too: red - you have aggro, yellow - you're losing it, green - it's on someone else. (Hearthbound's nameplates only.)")
+    col:Check("Health % on my unit frames", "unitFramePercent",
+        "Your health, your target's and your focus's as a % in the middle of the health bar on the game's own player, target and focus frames.")
     col:Check("Hide the threat glow on my unit frames", "hideFrameThreat",
         "The game's own red glow (and threat number) on your player and target frames - hidden, so threat only shows on the enemies.")
     col:Check("Threat % in a group", "threatPlatesText", "Your threat %, left of the bar in its colour - in a group or with a pet out (solo it's always you).")
