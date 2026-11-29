@@ -736,7 +736,14 @@ check("choosing one marks it on the map, at its giver", mark is not None and mar
 nowhere = next(n for n in range(1, len(chooser["items"]) + 1) if "Nowhere" in str(chooser["items"][n][1]))
 check("...one with no known place can't be chosen", chooser["items"][nowhere][2] is None)
 details = str(ns._dbg.details(st))
-check("the step's details say where to find it", "Find what's missing first" in details, details[-300:])
+check("the step's details say clicking it marks the one you're missing", "Click the step to mark" in details, details[-300:])
+# clicking the step itself marks the one you're missing (the first with a place: In Your Log has no
+# spot here, so the hand-in that's ready)
+before = len(W.marked)
+ns.GuidePick(k)
+mark = W.marked[len(W.marked)] if len(W.marked) > before else None
+check("clicking a step you can't take yet marks the quest you're missing, not its own giver",
+      mark is not None and mark.title == "Ready to Hand In" and mark.x == 45, mark and (mark.title, mark.x))
 L.eval("function(ns) ns.QuestieChain = function() return {} end end")(ns)
 ns.GuideStepMenu(None, st)
 menu = W.menus[len(W.menus)]
