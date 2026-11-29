@@ -271,6 +271,29 @@ fire("RAID_TARGET_UPDATE")
 pt = d1.raidFrame._pt
 check("...and above the debuffs when there are some", pt is not None and pt[5] >= 16 + 14, pt and list(pt.values()))
 
+# a client that hides which marker a unit has: the game's own marker icon is moved onto our plate
+L.eval("""function(ns, p1, d1)
+    p1.UnitFrame.RaidTargetFrame = CreateFrame("Frame", nil, p1.UnitFrame)
+    W_RTF = p1.UnitFrame.RaidTargetFrame
+    local was = ns.IsSecret
+    ns.IsSecret = function(v) return v == "SECRET" or (was and was(v)) end
+    GetRaidTargetIndex = function(u) return u == "nameplate1" and "SECRET" or nil end
+end""")(ns, p1, d1)
+fire("RAID_TARGET_UPDATE")
+on_plate = L.eval("function(d) return W_RTF:GetParent() == d.raidFrame end")(d1)
+check("marker hidden from addons: the game's own icon is shown on our plate", on_plate and not d1.raid._shown,
+      (on_plate, d1.raid._shown, d1.raidSource))
+check("...over everything on it", L.eval("function(d) return W_RTF:GetFrameLevel() > d.frame:GetFrameLevel() end")(d1))
+ns.db.hbPlates = False
+ns.RefreshAll()
+home = L.eval("function(p1) return W_RTF:GetParent() == p1.UnitFrame end")(p1)
+check("...and put back on the game's plate when our style is off", home)
+ns.db.hbPlates = True
+L.eval("function() GetRaidTargetIndex = function(u) return u == 'nameplate1' and 8 or nil end end")()
+ns.RefreshAll()
+fire("RAID_TARGET_UPDATE")
+check("the marker told plainly again: ours shows it", d1.raid._shown and d1.raid._raid == 8, (d1.raid._shown, d1.raid._raid))
+
 # stacking: the game's own stacking nameplates, a small gap apart, a setting; what you had comes back
 L.execute("""
 CV = { nameplateMotion = "0", nameplateOverlapV = "1.1" }
