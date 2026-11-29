@@ -11,7 +11,9 @@ local ADDON_NAME, ns = ...
 --     it (or about to pull it off someone), green - it's on someone else
 --   the cast bar under that: the spell's icon and name (gold - you can interrupt it)
 --   your target: a gold border and glow; the other plates dim a little
---   the raid marker left of the bar; your debuffs above the name
+--   the raid marker above it all; your debuffs above the name
+--   stacking (a setting): when a lot of mobs are pulled their plates stack, a small
+--     gap apart, instead of piling up - click one to target it (the game's own stacking)
 -- With it off, the game's plates stay, with just the threat bar under them.
 -- Your unit frames are never touched (the game's red threat glow on them can be hidden).
 -- /hb plates test - your target's plate shows each threat colour in turn
@@ -38,7 +40,8 @@ local REACTION = {
     tapped = { 0.58, 0.58, 0.60 },
 }
 -- sizes of our plate
-local W, HP_H = 120, 11
+local W, HP_H = 120, 16
+local RAID_SIZE = 20
 local THREAT_H, CAST_H = 2, 8   -- (the threat line runs along the bottom of the health bar)
 local SMOOTH = 8                -- how fast the health bar slides to the new value (per second)
 local TRAIL_WAIT = 0.25         -- how long the "just lost" chunk waits before draining
@@ -308,7 +311,7 @@ local function Build(plate)
     d.frame:SetFrameLevel(base + 4)
     d.edges = Edges(d.frame, "OVERLAY")
     EdgeColour(d.edges, 0, 0, 0, 1)
-    d.hpText = Text(d.frame, 8)
+    d.hpText = Text(d.frame, 9)
     d.hpText:SetPoint("RIGHT", d, "RIGHT", -3, 1)
     -- your threat, built into the bar: a line along its bottom, filled to your threat
     d.threat = CreateFrame("StatusBar", nil, d)
@@ -350,10 +353,12 @@ local function Build(plate)
     d.name:SetPoint("RIGHT", d, "RIGHT", 0, 0)
     d.name:SetJustifyH("LEFT")
     d.name:SetWordWrap(false)
-    -- the raid marker, left of the bar
-    d.raid = d.frame:CreateTexture(nil, "OVERLAY")
-    d.raid:SetSize(16, 16)
-    d.raid:SetPoint("RIGHT", d, "LEFT", -5, 0)
+    -- the raid marker: above the plate, over everything on it (placed in Raid)
+    d.raidFrame = CreateFrame("Frame", nil, d)
+    d.raidFrame:SetSize(RAID_SIZE, RAID_SIZE)
+    d.raidFrame:SetFrameLevel(base + 8)
+    d.raid = d.raidFrame:CreateTexture(nil, "OVERLAY")
+    d.raid:SetAllPoints()
     d.raid:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
     d.raid:Hide()
     -- the cast bar under it
@@ -537,7 +542,14 @@ local function Cast(d, unit)
     d.cast:Show()
 end
 
+-- the raid marker, centred above the plate: above the name, or above the debuffs when
+-- there are some (d.auraRow: ours, or the game's moved onto the plate)
 local function Raid(d, unit)
+    local row = d.auraRow
+    local above = 15
+    if row and row:IsShown() then above = 16 + math.max(ICON_H, row:GetHeight() or 0) + 3 end
+    d.raidFrame:ClearAllPoints()
+    d.raidFrame:SetPoint("BOTTOM", d, "TOP", 0, above)
     local i = GetRaidTargetIndex and Safe(GetRaidTargetIndex, unit)
     if i and SetRaidTargetIconTexture then
         SetRaidTargetIconTexture(d.raid, i)
@@ -774,15 +786,17 @@ local function Update(unit, what)
             Try(Colour, d, unit)
             Try(Health, d, unit, what == "new")
             Try(Names, d, unit)
-            Try(Raid, d, unit)
             Try(Target, d, unit)
             Try(function()
                 if MoveAuras(plate, d) then
                     d.debuffs:Hide() -- the game's own debuffs are on the plate instead
+                    d.auraRow = GameAuras(plate)
                 else
                     FillDebuffs(d.debuffs, Safe(UnitCanAttack, "player", unit) == true and MyDebuffs(unit) or {})
+                    d.auraRow = d.debuffs
                 end
             end)
+            Try(Raid, d, unit) -- (after the debuffs: it goes above them)
         end
         d.status = status
         PaintThreat(d.threat, status, pct)
@@ -887,6 +901,41 @@ local function UnitFrameGlows()
         end
     end
 end
+
+---------------------------------------------------------------------------
+-- Stacking (a setting): when a lot of mobs are pulled, their plates stack a small gap
+-- apart instead of piling on top of each other - the game's own stacking nameplates
+-- (nameplateMotion), with the gap from Settings (nameplateOverlapV, in plate heights).
+-- What you had before is put back when it's switched off. Changed out of combat only.
+---------------------------------------------------------------------------
+local stackPending = false
+local function GetCV(name)
+    if C_CVar and C_CVar.GetCVar then return Safe(C_CVar.GetCVar, name) end
+    return GetCVar and Safe(GetCVar, name)
+end
+local function SetCV(name, value)
+    if C_CVar and C_CVar.SetCVar then return pcall(C_CVar.SetCVar, name, value) end
+    if SetCVar then return pcall(SetCVar, name, value) end
+end
+
+local function ApplyStacking()
+    if not ns.db then return end
+    if InCombatLockdown and InCombatLockdown() then stackPending = true return end
+    stackPending = false
+    local was = ns.db.plateStackWas
+    if ns.db.plateStacking then
+        if not was then
+            ns.db.plateStackWas = { motion = GetCV("nameplateMotion"), overlap = GetCV("nameplateOverlapV") }
+        end
+        SetCV("nameplateMotion", "1")
+        SetCV("nameplateOverlapV", format("%.2f", ns.db.plateStackGap or 1.1))
+    elseif was then
+        SetCV("nameplateMotion", was.motion or "0")
+        if was.overlap then SetCV("nameplateOverlapV", was.overlap) end
+        ns.db.plateStackWas = nil
+    end
+end
+ns.ApplyPlateStacking = ApplyStacking -- (and for the tests)
 
 ---------------------------------------------------------------------------
 -- Your unit frames: the health % in the middle of their health bars (a setting)
@@ -1087,11 +1136,15 @@ table.insert(ns.inits, function()
         UnitFrameGlows()
         ShowPercent("target")
     end)
-    ns.On("PLAYER_REGEN_ENABLED", function() C_Timer.After(0.2, UpdateAll) end)
+    ns.On("PLAYER_REGEN_ENABLED", function()
+        C_Timer.After(0.2, UpdateAll)
+        if stackPending then ApplyStacking() end
+    end)
     ns.On("PLAYER_REGEN_DISABLED", function() UpdateAll("threat") end)
     ns.On("PLAYER_ENTERING_WORLD", function()
         UnitFrameGlows()
         UnitFramePercents()
+        ApplyStacking()
         C_Timer.After(0.5, Sweep)
     end)
     -- the % on your unit frames: as health changes, and on a new target or focus
@@ -1129,5 +1182,6 @@ table.insert(ns.inits, function()
         UpdateAll()
         UnitFrameGlows()
         UnitFramePercents()
+        ApplyStacking()
     end)
 end)

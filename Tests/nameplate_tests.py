@@ -255,6 +255,47 @@ for _ in range(25):
 check("...and slides down to it", abs(d4.hp._value - 0.3) < 0.01, d4.hp._value)
 check("the game's bar itself is hidden (not just its plate frame)", p4.UnitFrame.healthBar._alpha == 0 and p4.UnitFrame._alpha == 0)
 
+# the bar is 16 high; the raid marker sits above the plate, over everything on it
+check("the health bar is 16 pixels tall", d1._h == 16, d1._h)
+check("the raid marker is drawn above the rest of the plate", d1.raidFrame._level > d1.frame._level,
+      (d1.raidFrame._level, d1.frame._level))
+L.eval("function(rf) rf.SetPoint = function(self, ...) self._pt = { ... } end end")(d1.raidFrame)
+fire("RAID_TARGET_UPDATE")
+pt = d1.raidFrame._pt
+check("...centred above the plate, clear of the name line", pt is not None and pt[1] == "BOTTOM" and pt[3] == "TOP"
+      and pt[4] == 0 and pt[5] >= 15, pt and list(pt.values()))
+L.eval("function(d) d.auraRow = d.debuffs d.debuffs:Show() d.debuffs:SetHeight(14) end")(d1)
+fire("RAID_TARGET_UPDATE")
+pt = d1.raidFrame._pt
+check("...and above the debuffs when there are some", pt is not None and pt[5] >= 16 + 14, pt and list(pt.values()))
+
+# stacking: the game's own stacking nameplates, a small gap apart, a setting; what you had comes back
+L.execute("""
+CV = { nameplateMotion = "0", nameplateOverlapV = "1.1" }
+C_CVar = { GetCVar = function(k) return CV[k] end, SetCVar = function(k, v) CV[k] = tostring(v) return true end }
+InCombatLockdown = function() return MOCK.inCombat == true end
+""")
+check("stacking is off by default (the game's setting left alone)", not ns.db.plateStacking and G.CV.nameplateMotion == "0")
+ns.db.plateStacking, ns.db.plateStackGap = True, 1.2
+ns.RefreshAll()
+check("on: pulled mobs' plates stack", G.CV.nameplateMotion == "1", G.CV.nameplateMotion)
+check("...a small gap apart (the setting)", G.CV.nameplateOverlapV == "1.20", G.CV.nameplateOverlapV)
+ns.db.plateStacking = False
+ns.RefreshAll()
+check("off: what you had before comes back", G.CV.nameplateMotion == "0" and G.CV.nameplateOverlapV == "1.1",
+      (G.CV.nameplateMotion, G.CV.nameplateOverlapV))
+L.execute("MOCK.inCombat = true")
+ns.db.plateStacking = True
+ns.RefreshAll()
+check("switched on in a fight: waits (the game may refuse then)", G.CV.nameplateMotion == "0")
+L.execute("MOCK.inCombat = false")
+fire("PLAYER_REGEN_ENABLED")
+check("...and applies once the fight's over", G.CV.nameplateMotion == "1")
+ns.db.plateStacking = False
+ns.RefreshAll()
+errs = [str(e)[:200] for e in list(G.MOCK.errors.values())]
+check("no errors", not errs, errs[:3])
+
 print()
 print("FAILED:" if fails else "ALL PASSED", fails)
 sys.exit(1 if fails else 0)
