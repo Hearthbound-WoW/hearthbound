@@ -36,10 +36,10 @@ ns.defaults = {
     panelOpacity = 0.92,
     questXPPreview = true,
     blizzQuestXP = true, -- the same gold on the game's own XP bar
-    cards = true,      -- collect a card for every different enemy you defeat
-    cardPopups = true, -- show each new card as it's collected
-    cardChat = true,       -- a "New card" line in chat for each new card
-    cardSounds = true,     -- a sound when a card drops and when you take it
+    cards = true,      -- collect a card for every different enemy you defeat (quietly: see below)
+    cardPopups = false, -- show each new card as it's collected
+    cardChat = false,      -- a "New card" line in chat for each new card
+    cardSounds = false,    -- a sound when a card drops and when you take it
     cardTooltips = true,   -- enemy tooltips say whether you have its card
     cardsAutoClaim = false, -- cards go straight to the collection, without looting
     minimapRing = true,
@@ -358,6 +358,12 @@ ns.On("ADDON_LOADED", function(_, name)
     if not HearthboundDB.combatFadeOffApplied then
         HearthboundDB.combatHide = false
         HearthboundDB.combatFadeOffApplied = true
+    end
+    -- cards used to be announced as you killed (a pop-up, a chat line and a sound); they're
+    -- collected quietly now: switch those off once for existing settings
+    if not HearthboundDB.cardsQuietApplied then
+        HearthboundDB.cardPopups, HearthboundDB.cardChat, HearthboundDB.cardSounds = false, false, false
+        HearthboundDB.cardsQuietApplied = true
     end
     HearthboundCharDB = HearthboundCharDB or {}
     HearthboundCharDB.owner = Owner() -- lets the backup find this character's data
