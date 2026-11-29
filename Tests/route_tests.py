@@ -666,6 +666,83 @@ wp = list(L.globals().WAYPOINTS.values())
 got = (wp[-1].label, round(wp[-1].x, 2), round(wp[-1].y, 2)) if wp else None
 check("clicking Accept Egg Hunt marks Korran, not a nearby detour", got == ("Egg Hunt", 51.07, 29.63), got)
 
+# 7b. a pick-up that needs another quest first: right-click offers the parts of its chain
+# you're missing, and choosing one marks it on the map (the arrow follows the marker)
+L, W, ns = fresh(race="Orc", raceId=2, level=20)
+lst = ns._dbg.list()
+k = next(n for n in range(1, len(lst) + 1) if lst[n].t == "A" and lst[n].q)
+st = lst[k]
+L.eval("""function(ns, q)
+    local M = 1413
+    W.marked, W.menus = {}, {}
+    local function at(x, y, who) return { giver = who, mapID = M, x = x, y = y } end
+    W.chainDone = { [801] = true }
+    ns.QuestieChain = function(id)
+        if id ~= q then return {} end
+        return {
+            { id = 800, title = "A Lead-in", lead = true, start = at(10, 10, "Lee") },
+            { id = 801, title = "Done Already", done = true, start = at(20, 20, "Dan") },
+            { id = 802, title = "In Your Log", start = at(30, 30, "Ida") },
+            { id = 803, title = "Ready to Hand In", start = at(40, 40, "Rae") },
+            { id = 804, title = "Not Taken Yet", level = 19, start = at(55, 55, "Nell") },
+            { id = 805, title = "Not Open Yet", level = 20, start = at(60, 60, "Otto") },
+            { id = 806, title = "Nowhere", startItem = "Odd Rock" },
+        }
+    end
+    ns.QuestieQuestInfo = function(id)
+        if id == 803 then return { id = id, finish = at(45, 45, "Fin") } end
+        return { id = id }
+    end
+    ns.QuestDone = function(id) return W.chainDone[id] == true end
+    ns.QuestieIsDoable = function(id) return id ~= 805 and id ~= 806 end
+    ns.QuestieWhyNot = function(id) if id == q then return "needs one of: Not Taken Yet (804)" end end
+    ns.openQuests = { { id = 802, complete = false }, { id = 803, complete = true } }
+    W.log[802], W.log[803] = "open", "complete"
+    ns.QuestieSpawnSpots = function(kind, id) return {} end
+    ns.QuestieGet = function(kind, id, field) return nil end
+    ns.PlayerWorldPos = function() return 1, 0, 0 end
+    ns.NearestSpot = function(spots) return spots[1] end
+    ns.SetGuideMarker = function(m, x, y, title) table.insert(W.marked, { m = m, x = x, y = y, title = title }) return true end
+    ns.GuideMenu = function(title, items) table.insert(W.menus, { title = title, items = items }) end
+end""")(ns, st.q)
+W.fire("QUEST_LOG_UPDATE")
+W.tick()
+chain = ns.GuideMissingChain(st.q)
+titles = [chain[n].title for n in range(1, len(chain) + 1)] if chain else []
+check("the missing parts of a pick-up's chain, in order: not the done ones, nor the optional lead-in",
+      titles == ["In Your Log", "Ready to Hand In", "Not Taken Yet", "Not Open Yet", "Nowhere"], titles)
+by = {chain[n].title: chain[n] for n in range(1, len(chain) + 1)} if chain else {}
+check("...the first you can get on with is where to start", by.get("In Your Log") and by["In Your Log"].start
+      and not by["Not Taken Yet"].start, titles)
+check("...one not taken yet: at its giver", by.get("Not Taken Yet") and by["Not Taken Yet"].spot.x == 55
+      and "Nell" in by["Not Taken Yet"].what)
+check("...one ready to hand in: at who takes it", by.get("Ready to Hand In") and by["Ready to Hand In"].spot.x == 45
+      and "Fin" in by["Ready to Hand In"].what)
+check("...one that starts from an item: no place to mark", by.get("Nowhere") and by["Nowhere"].spot is None)
+ns.GuideStepMenu(None, st)
+menu = W.menus[len(W.menus)]
+labels = [str(menu["items"][n][1]) for n in range(1, len(menu["items"]) + 1)]
+check("right-clicking the step offers Find what's missing first", any("Find what's missing first" in x for x in labels), labels)
+find = next(n for n in range(1, len(menu["items"]) + 1) if "Find what's missing first" in str(menu["items"][n][1]))
+menu["items"][find][2]()
+chooser = W.menus[len(W.menus)]
+rows = [str(chooser["items"][n][1]) for n in range(1, len(chooser["items"]) + 1)]
+check("...which lists the parts to choose from", any("Not Taken Yet" in r for r in rows) and "Before" in str(chooser["title"]), rows)
+pick = next(n for n in range(1, len(chooser["items"]) + 1) if "Not Taken Yet" in str(chooser["items"][n][1]))
+chooser["items"][pick][2]()
+mark = W.marked[len(W.marked)] if len(W.marked) else None
+check("choosing one marks it on the map, at its giver", mark is not None and mark.x == 55 and mark.title == "Not Taken Yet",
+      mark and (mark.x, mark.title))
+nowhere = next(n for n in range(1, len(chooser["items"]) + 1) if "Nowhere" in str(chooser["items"][n][1]))
+check("...one with no known place can't be chosen", chooser["items"][nowhere][2] is None)
+details = str(ns._dbg.details(st))
+check("the step's details say where to find it", "Find what's missing first" in details, details[-300:])
+L.eval("function(ns) ns.QuestieChain = function() return {} end end")(ns)
+ns.GuideStepMenu(None, st)
+menu = W.menus[len(W.menus)]
+labels = [str(menu["items"][n][1]) for n in range(1, len(menu["items"]) + 1)]
+check("nothing missing: no such option", not any("missing first" in x for x in labels), labels)
+
 # 8. what the import has to get right
 data = open(ADDON + "GuideData.lua", encoding="utf-8").read()
 check("every quest has its real name", 'name="Quest ' not in data)
