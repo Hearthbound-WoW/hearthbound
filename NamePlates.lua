@@ -889,6 +889,76 @@ local function UnitFrameGlows()
 end
 
 ---------------------------------------------------------------------------
+-- Your unit frames: the health % in the middle of their health bars (a setting)
+---------------------------------------------------------------------------
+local FRAME_UNITS = { player = "PlayerFrame", target = "TargetFrame", focus = "FocusFrame" }
+local pctTexts = {} -- unit -> the % text on its frame
+
+-- the game's health bar on a unit frame, whichever way this client builds it
+local function UnitFrameBar(name)
+    local f = rawget(_G, name)
+    local bar = rawget(_G, name .. "HealthBar") -- (older clients: PlayerFrameHealthBar...)
+    if type(f) == "table" and not bar then
+        bar = f.healthbar or f.HealthBar
+        if not bar then
+            local content = f.PlayerFrameContent or f.TargetFrameContent
+            local main = type(content) == "table" and (content.PlayerFrameContentMain or content.TargetFrameContentMain)
+            local box = type(main) == "table" and main.HealthBarsContainer
+            bar = type(box) == "table" and (box.HealthBar or box.healthBar)
+        end
+    end
+    return type(bar) == "table" and bar.CreateFontString and bar or nil
+end
+
+-- the % for a unit: worked out when the game gives the figures, or as the game
+-- formats it when it hides them from addons
+local function ShowPercent(unit)
+    local fs = pctTexts[unit]
+    if not fs then return end
+    if not On("unitFramePercent") or not Raw(UnitExists, unit) then return fs:SetText("") end
+    local hp, max = Raw(UnitHealth, unit), Raw(UnitHealthMax, unit)
+    if Secret(hp) or Secret(max) then
+        local ok = UnitHealthPercent and CurveConstants and CurveConstants.ScaleTo100 and pcall(function()
+            fs:SetFormattedText("%d%%", UnitHealthPercent(unit, true, CurveConstants.ScaleTo100))
+        end)
+        if not ok then fs:SetText("") end
+        return
+    end
+    if type(hp) ~= "number" or type(max) ~= "number" or max <= 0 or hp <= 0 then return fs:SetText("") end
+    -- (times 100 first: 570 / 1000 * 100 comes out a hair under 57; 1% while there's any left)
+    fs:SetText(format("%d%%", math.max(1, math.floor(hp * 100 / max + 1e-9))))
+end
+
+local function UnitFramePercents()
+    local on = On("unitFramePercent")
+    for unit, name in pairs(FRAME_UNITS) do
+        local fs = pctTexts[unit]
+        if not fs and on then
+            local bar = UnitFrameBar(name)
+            if bar then
+                -- above the bar and the game's own text on it
+                local holder = CreateFrame("Frame", nil, bar)
+                holder:SetAllPoints(bar)
+                holder:SetFrameLevel((bar:GetFrameLevel() or 1) + 5)
+                local h = bar:GetHeight() or 0
+                fs = ns.Text(holder, math.max(9, math.min(13, math.floor(h * 0.62))), { 1, 1, 1, 1 }, "OUTLINE", nil, true)
+                fs:SetPoint("CENTER")
+                fs.bar = bar
+                pctTexts[unit] = fs
+            end
+        end
+        if fs then
+            fs:SetShown(on)
+            -- the game's own text in the middle of the bar would sit under it: hidden while it's on
+            local own = fs.bar.TextString
+            if type(own) == "table" and own.SetAlpha then own:SetAlpha(on and 0 or 1) end
+            ShowPercent(unit)
+        end
+    end
+end
+ns.UnitFramePercents = UnitFramePercents -- (and for the tests)
+
+---------------------------------------------------------------------------
 -- Commands
 ---------------------------------------------------------------------------
 -- /hb plates debug: what the addon finds on your target's plate
@@ -1015,12 +1085,22 @@ table.insert(ns.inits, function()
         EachPlate(function(unit, plate) if plate.hb and Styled() then Target(plate.hb, unit) end end)
         C_Timer.After(0, UpdateAll)
         UnitFrameGlows()
+        ShowPercent("target")
     end)
     ns.On("PLAYER_REGEN_ENABLED", function() C_Timer.After(0.2, UpdateAll) end)
     ns.On("PLAYER_REGEN_DISABLED", function() UpdateAll("threat") end)
     ns.On("PLAYER_ENTERING_WORLD", function()
         UnitFrameGlows()
+        UnitFramePercents()
         C_Timer.After(0.5, Sweep)
+    end)
+    -- the % on your unit frames: as health changes, and on a new target or focus
+    local function FramePercent(_, unit) if unit and FRAME_UNITS[unit] then ShowPercent(unit) end end
+    ns.On("UNIT_HEALTH", FramePercent)
+    ns.On("UNIT_MAXHEALTH", FramePercent)
+    ns.On("PLAYER_FOCUS_CHANGED", function() ShowPercent("focus") end)
+    C_Timer.NewTicker(0.25, function() -- (some clients send few health events)
+        for unit in pairs(pctTexts) do ShowPercent(unit) end
     end)
     -- threat changes all the time in a fight: check every quarter second while you're in one;
     -- and health on every plate ten times a second (some clients send few health events)
@@ -1048,5 +1128,6 @@ table.insert(ns.inits, function()
     table.insert(ns.refreshers, function()
         UpdateAll()
         UnitFrameGlows()
+        UnitFramePercents()
     end)
 end)
