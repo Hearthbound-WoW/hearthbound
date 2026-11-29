@@ -84,7 +84,8 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Achievements can be posted to party and guild chat (each switch on its own), and
   Mischief achievements reward "helping" your party and guild: Blessing of Protection on
   someone who wanted to fight, Innervate on a warrior, rude emotes, duels won at home...
-- Enemy card collection: each different enemy you kill adds its card
+- Enemy card collection: each different enemy you kill quietly adds its card (a pop-up,
+  chat line and sound for each new one can be switched on in Settings)
 - Alts tab with an account-wide snapshot of every character and total gold
 
 **Interface**
