@@ -288,6 +288,7 @@ L.eval("""function(ns, p1, d1)
     p1.UnitFrame.RaidTargetFrame = CreateFrame("Frame", nil, p1.UnitFrame)
     W_RTF = p1.UnitFrame.RaidTargetFrame
     W_RTF.SetPoint = function(self, ...) self._pt = { ... } end -- (where it was last put)
+    W_RTF.RaidTargetIcon = W_RTF:CreateTexture()
     local was = ns.IsSecret
     ns.IsSecret = function(v) return v == "SECRET" or (was and was(v)) end
     GetRaidTargetIndex = function(u) return u == "nameplate1" and "SECRET" or nil end
@@ -305,6 +306,27 @@ L.eval("function(p1) W_RTF:SetParent(p1.UnitFrame) end")(p1)
 back = L.eval("function(d) return W_RTF:GetParent() == d.raidFrame and W_RTF._pt[2] == d.raidFrame end")(d1)
 check("...and taking it back to its own plate: the same", back)
 check("...our marker's size", L.eval("function() return W_RTF._w == 20 and W_RTF._h == 20 end")())
+# clicking off a target: the game may hide or fade its own icon on plates that aren't your
+# target - while there's a marker (hidden from us, but there), it stays shown on ours
+L.eval("function() W_RTF:Hide() end")()
+check("the game hiding its icon's frame (you clicked off): still shown on our plate", G.W_RTF._shown)
+L.eval("function() W_RTF.RaidTargetIcon:Hide() end")()
+check("...the game hiding the icon itself: still shown", G.W_RTF.RaidTargetIcon._shown)
+L.eval("function() W_RTF:SetAlpha(0) end")()
+check("...the game fading it: still shown", G.W_RTF._alpha == 1, G.W_RTF._alpha)
+L.eval("function() GetRaidTargetIndex = function(u) return nil end end")()
+fire("RAID_TARGET_UPDATE")
+L.eval("function() W_RTF:Hide() end")()
+home = L.eval("function(p1) return W_RTF:GetParent() == p1.UnitFrame end")(p1)
+check("the marker taken off: the game's icon goes home and stays hidden", home and not G.W_RTF._shown)
+L.eval("function() GetRaidTargetIndex = function(u) return u == 'nameplate1' and 'SECRET' or nil end end")()
+fire("RAID_TARGET_UPDATE")
+check("...and a marker put on again: back on our plate, shown",
+      L.eval("function(d) return W_RTF:GetParent() == d.raidFrame end")(d1) and G.W_RTF._shown)
+before = len(G.MOCK.printed)
+L.eval("function(ns) ns.PlateMarkersDebug() end")(ns)
+said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
+check("/hb plates markers says what each plate shows", any("nameplate1" in m and "on our plate" in m for m in said), said)
 ns.db.hbPlates = False
 ns.RefreshAll()
 home = L.eval("function(p1) return W_RTF:GetParent() == p1.UnitFrame end")(p1)

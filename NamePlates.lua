@@ -579,7 +579,17 @@ local function GameRaidFrame(plate)
     end
 end
 
--- the borrowed icon in our marker's spot, exactly: left of the bar, our marker's size
+-- the icon itself in the game's marker frame (or the frame, when it is the icon)
+local function RaidIconOf(f)
+    if f.GetObjectType and f:GetObjectType() == "Texture" then return f end
+    local icon = f.RaidTargetIcon or f.Icon or f.icon
+    return type(icon) == "table" and icon.Show and icon or nil
+end
+
+-- the borrowed icon in our marker's spot, exactly: left of the bar, our marker's size,
+-- and shown. (Borrowed only while the client says there is a marker but won't say
+-- which, so it always has one to show - even when the game hides its own, as it may
+-- on plates that aren't your target.)
 local function PlaceRaid(f)
     local d = f.hbOn
     if not d or f.hbPlacing then return end
@@ -590,6 +600,12 @@ local function PlaceRaid(f)
     if f.SetSize then f:SetSize(RAID_SIZE, RAID_SIZE) end
     if f.SetFrameLevel then f:SetFrameLevel(d.raidFrame:GetFrameLevel() + 1) end
     f:SetAlpha(1)
+    f:Show()
+    local icon = RaidIconOf(f)
+    if icon and icon ~= f then
+        icon:SetAlpha(1)
+        icon:Show()
+    end
     f.hbPlacing = false
 end
 
@@ -606,8 +622,18 @@ local function MoveRaid(plate, d)
         end
         if not f.hbHooked and hooksecurefunc then
             f.hbHooked = true
-            for _, method in ipairs({ "SetPoint", "SetAllPoints", "ClearAllPoints", "SetParent", "SetSize" }) do
-                if f[method] then hooksecurefunc(f, method, function(self) if self.hbOn then PlaceRaid(self) end end) end
+            -- the game moving, hiding or fading its icon while it's ours: straight back
+            local function Back() if f.hbOn and not f.hbPlacing then PlaceRaid(f) end end
+            for _, method in ipairs({ "SetPoint", "SetAllPoints", "ClearAllPoints", "SetParent", "SetSize", "Hide" }) do
+                if f[method] then hooksecurefunc(f, method, Back) end
+            end
+            if f.SetShown then hooksecurefunc(f, "SetShown", function(_, shown) if not shown then Back() end end) end
+            if f.SetAlpha then hooksecurefunc(f, "SetAlpha", function(_, a) if a ~= 1 then Back() end end) end
+            local icon = RaidIconOf(f)
+            if icon and icon ~= f then
+                if icon.Hide then hooksecurefunc(icon, "Hide", Back) end
+                if icon.SetShown then hooksecurefunc(icon, "SetShown", function(_, shown) if not shown then Back() end end) end
+                if icon.SetAlpha then hooksecurefunc(icon, "SetAlpha", function(_, a) if a ~= 1 then Back() end end) end
             end
         end
         f.hbOn = d
@@ -1146,6 +1172,24 @@ function ns.ThreatPlatesDebug()
         P(format("raid marker: the game says %s; shown %s; the game's own marker icon %s", Show(mark), Show(d.raidSource),
             GameRaidFrame(plate) and "found" or "not found"))
     end
+end
+
+-- /hb plates markers: the raid marker on every plate - what the game says, what's shown
+function ns.PlateMarkersDebug()
+    local function Show(v) if Secret(v) then return "hidden" end return tostring(v) end
+    local any = false
+    EachPlate(function(unit, plate)
+        any = true
+        local d = plate.hb
+        local f = GameRaidFrame(plate)
+        local icon = f and RaidIconOf(f)
+        ns.Print(format("|cff999999plates|r %s%s: the game says %s; shown %s; the game's icon %s%s",
+            unit, Safe(UnitIsUnit, unit, "target") == true and " (target)" or "",
+            Show(GetRaidTargetIndex and Raw(GetRaidTargetIndex, unit)), Show(d and d.raidSource),
+            f and ((d and f:GetParent() == d.raidFrame) and "on our plate" or "on the game's plate") or "not found",
+            f and format(" (%s, icon %s)", f:IsShown() and "shown" or "hidden", icon and (icon:IsShown() and "shown" or "hidden") or "?") or ""))
+    end)
+    if not any then ns.Print("|cff999999plates|r no nameplates showing (press V)") end
 end
 
 -- /hb plates test: your target's plate shows each threat colour in turn, two seconds each
