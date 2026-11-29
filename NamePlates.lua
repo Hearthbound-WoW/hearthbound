@@ -579,28 +579,49 @@ local function GameRaidFrame(plate)
     end
 end
 
--- onto our plate's marker spot (d), or back to the game's plate (d nil)
+-- the borrowed icon in our marker's spot, exactly: left of the bar, our marker's size
+local function PlaceRaid(f)
+    local d = f.hbOn
+    if not d or f.hbPlacing then return end
+    f.hbPlacing = true -- (the hooks below fire on our own moves too)
+    if f:GetParent() ~= d.raidFrame then f:SetParent(d.raidFrame) end
+    f:ClearAllPoints()
+    f:SetPoint("CENTER", d.raidFrame, "CENTER", 0, 0)
+    if f.SetSize then f:SetSize(RAID_SIZE, RAID_SIZE) end
+    if f.SetFrameLevel then f:SetFrameLevel(d.raidFrame:GetFrameLevel() + 1) end
+    f:SetAlpha(1)
+    f.hbPlacing = false
+end
+
+-- onto our plate's marker spot (d), or back to the game's plate (d nil). While it's ours,
+-- the game moving it (it lays its plate out again now and then) puts it straight back,
+-- so it never wanders off
 local function MoveRaid(plate, d)
     local f = plate and GameRaidFrame(plate)
     if not f then return false end
     if d then
         if not f.hbHome then
-            f.hbHome = { parent = f:GetParent(), points = {} }
+            f.hbHome = { parent = f:GetParent(), points = {}, w = f.GetWidth and f:GetWidth(), h = f.GetHeight and f:GetHeight() }
             for i = 1, (f.GetNumPoints and f:GetNumPoints() or 0) do f.hbHome.points[i] = { f:GetPoint(i) } end
         end
-        f:SetAlpha(1)
-        if f:GetParent() == d.raidFrame then return true end -- (there already: checked every second)
-        f:SetParent(d.raidFrame)
-        f:ClearAllPoints()
-        f:SetPoint("CENTER", d.raidFrame, "CENTER", 0, 0)
-        if f.SetFrameLevel then f:SetFrameLevel(d.raidFrame:GetFrameLevel() + 1) end
+        if not f.hbHooked and hooksecurefunc then
+            f.hbHooked = true
+            for _, method in ipairs({ "SetPoint", "SetAllPoints", "ClearAllPoints", "SetParent", "SetSize" }) do
+                if f[method] then hooksecurefunc(f, method, function(self) if self.hbOn then PlaceRaid(self) end end) end
+            end
+        end
+        f.hbOn = d
+        local _, relative = f:GetPoint(1)
+        if f:GetParent() ~= d.raidFrame or relative ~= d.raidFrame then PlaceRaid(f) else f:SetAlpha(1) end
         return true
     end
+    f.hbOn = nil
     local home = f.hbHome
     if home then
         f:SetParent(home.parent)
         f:ClearAllPoints()
         for _, p in ipairs(home.points) do f:SetPoint(unpack(p)) end
+        if home.w and home.h and f.SetSize then f:SetSize(home.w, home.h) end
         f.hbHome = nil
     end
     return true

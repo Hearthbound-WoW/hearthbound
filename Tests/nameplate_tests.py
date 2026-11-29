@@ -287,6 +287,7 @@ check("...and goes when it's taken off", not d2.raid._shown)
 L.eval("""function(ns, p1, d1)
     p1.UnitFrame.RaidTargetFrame = CreateFrame("Frame", nil, p1.UnitFrame)
     W_RTF = p1.UnitFrame.RaidTargetFrame
+    W_RTF.SetPoint = function(self, ...) self._pt = { ... } end -- (where it was last put)
     local was = ns.IsSecret
     ns.IsSecret = function(v) return v == "SECRET" or (was and was(v)) end
     GetRaidTargetIndex = function(u) return u == "nameplate1" and "SECRET" or nil end
@@ -296,6 +297,14 @@ on_plate = L.eval("function(d) return W_RTF:GetParent() == d.raidFrame end")(d1)
 check("marker hidden from addons: the game's own icon is shown on our plate", on_plate and not d1.raid._shown,
       (on_plate, d1.raid._shown, d1.raidSource))
 check("...over everything on it", L.eval("function(d) return W_RTF:GetFrameLevel() > d.frame:GetFrameLevel() end")(d1))
+# the game lays its plate out again and moves its icon: it's put straight back, so it never wanders
+L.eval("function(p1) W_RTF:SetPoint('TOPLEFT', p1.UnitFrame, 'TOPLEFT', 30, -2) end")(p1)
+back = L.eval("function(d) return W_RTF._pt[1] == 'CENTER' and W_RTF._pt[2] == d.raidFrame end")(d1)
+check("the game moving its icon: it's put straight back beside our bar", back)
+L.eval("function(p1) W_RTF:SetParent(p1.UnitFrame) end")(p1)
+back = L.eval("function(d) return W_RTF:GetParent() == d.raidFrame and W_RTF._pt[2] == d.raidFrame end")(d1)
+check("...and taking it back to its own plate: the same", back)
+check("...our marker's size", L.eval("function() return W_RTF._w == 20 and W_RTF._h == 20 end")())
 ns.db.hbPlates = False
 ns.RefreshAll()
 home = L.eval("function(p1) return W_RTF:GetParent() == p1.UnitFrame end")(p1)
