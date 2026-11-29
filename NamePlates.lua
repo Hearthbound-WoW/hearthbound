@@ -542,6 +542,51 @@ local function Cast(d, unit)
     d.cast:Show()
 end
 
+-- The game's own raid marker on its plate. Some clients hide which marker a unit has
+-- from addons ("secret"), but the game keeps its own icon right: then that icon is
+-- moved onto our plate, like the game's debuffs, and put back when our plate goes.
+local function GameRaidFrame(plate)
+    local uf = GameFrame(plate)
+    if not uf then return nil end
+    for _, key in ipairs({ "RaidTargetFrame", "raidTargetFrame", "RaidTargetIcon", "raidIcon" }) do
+        local f = uf[key]
+        if type(f) == "table" and f.SetParent and f.GetParent then return f end
+    end
+end
+
+-- onto our plate's marker spot (d), or back to the game's plate (d nil)
+local function MoveRaid(plate, d)
+    local f = plate and GameRaidFrame(plate)
+    if not f then return false end
+    if d then
+        if not f.hbHome then
+            f.hbHome = { parent = f:GetParent(), points = {} }
+            for i = 1, (f.GetNumPoints and f:GetNumPoints() or 0) do f.hbHome.points[i] = { f:GetPoint(i) } end
+        end
+        if f:GetParent() ~= d.raidFrame then f:SetParent(d.raidFrame) end
+        f:ClearAllPoints()
+        f:SetPoint("CENTER", d.raidFrame, "CENTER", 0, 0)
+        f:SetAlpha(1)
+        if f.SetFrameLevel then f:SetFrameLevel(d.raidFrame:GetFrameLevel() + 1) end
+        return true
+    end
+    local home = f.hbHome
+    if home then
+        f:SetParent(home.parent)
+        f:ClearAllPoints()
+        for _, p in ipairs(home.points) do f:SetPoint(unpack(p)) end
+        f.hbHome = nil
+    end
+    return true
+end
+
+-- a marker's icon on a texture: the game's way, else the icon sheet's own cells
+local function RaidIcon(tex, i)
+    if SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, tex, i) then return end
+    local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
+    tex:SetTexCoord(col / 4, (col + 1) / 4, row / 4, (row + 1) / 4)
+end
+
 -- the raid marker, centred above the plate: above the name, or above the debuffs when
 -- there are some (d.auraRow: ours, or the game's moved onto the plate)
 local function Raid(d, unit)
@@ -550,12 +595,22 @@ local function Raid(d, unit)
     if row and row:IsShown() then above = 16 + math.max(ICON_H, row:GetHeight() or 0) + 3 end
     d.raidFrame:ClearAllPoints()
     d.raidFrame:SetPoint("BOTTOM", d, "TOP", 0, above)
-    local i = GetRaidTargetIndex and Safe(GetRaidTargetIndex, unit)
-    if i and SetRaidTargetIconTexture then
-        SetRaidTargetIconTexture(d.raid, i)
+    local plate = d:GetParent()
+    local i = GetRaidTargetIndex and Raw(GetRaidTargetIndex, unit)
+    if Secret(i) then
+        -- the client won't say which: the game's own icon, moved onto our plate
+        d.raid:Hide()
+        d.raidSource = MoveRaid(plate, d) and "the game's icon" or "hidden, and no game icon to show"
+        return
+    end
+    MoveRaid(plate, nil)
+    if type(i) == "number" and i >= 1 and i <= 8 then
+        RaidIcon(d.raid, i)
         d.raid:Show()
+        d.raidSource = "ours (" .. i .. ")"
     else
         d.raid:Hide()
+        d.raidSource = "none"
     end
 end
 
@@ -815,6 +870,7 @@ local function Update(unit, what)
     else
         if plate.hb then plate.hb:Hide() end
         Try(MoveAuras, plate, nil)
+        Try(MoveRaid, plate, nil)
         GameArt(plate, true)
         local m = (status or plate.hbThreat) and UnderBar(plate)
         if m then PaintThreat(m, status, pct) end
@@ -1047,6 +1103,9 @@ function ns.ThreatPlatesDebug()
         P(format("the game's bar: %s of %s-%s; our health %s (from %s)", Show(gv), Show(glo), Show(ghi), Show(share), Show(from)))
         P(format("our health bar: showing %s, heading to %s, lost chunk %s, text '%s', hidden figures %s", Show(d.hp:GetValue()), Show(d.goal),
             Show(d.trail:GetValue()), Show(d.hpText:GetText()), Show(d.secret)))
+        local mark = GetRaidTargetIndex and Raw(GetRaidTargetIndex, unit or "target")
+        P(format("raid marker: the game says %s; shown %s; the game's own marker icon %s", Show(mark), Show(d.raidSource),
+            GameRaidFrame(plate) and "found" or "not found"))
     end
 end
 
@@ -1102,6 +1161,7 @@ table.insert(ns.inits, function()
             plate.hb.cast:Hide()
             plate.hb.threat.pulse:Stop()
             Try(MoveAuras, plate, nil)
+            Try(MoveRaid, plate, nil)
             plate.hb:Hide()
         end
         if plate.hbThreat then
