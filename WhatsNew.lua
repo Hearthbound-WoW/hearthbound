@@ -10,6 +10,13 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.13.3", items = {
+        { "Nameplates that stack",
+          "When more than one enemy is pulled, Hearthbound's nameplates now sit one above another, a small gap apart, all the same size - click any one to target that enemy. On by default; Space between stacked nameplates sets the gap.",
+          settings = "layout" },
+        { "Bigger, clearer nameplates",
+          "The nameplate bar is longer and taller, shows the enemy's health as a number on the left and a % on the right, and the raid marker sits left of the bar - the game's own marker, so it's always right and stays put." },
+    } },
     { version = "0.13.2", items = {
         { "A mini levelling panel",
           "The panel now comes in three sizes: full, compact, and mini - one slim row with your level, the XP bar and how far through it you are (hover the bar for the numbers). Switch with the button in the panel's corner, the Mini panel setting or /hb panel; /hb panel hide turns it off.",
