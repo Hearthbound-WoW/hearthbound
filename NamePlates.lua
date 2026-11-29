@@ -567,9 +567,11 @@ local function Cast(d, unit)
     d.cast:Show()
 end
 
--- The game's own raid marker on its plate. Some clients hide which marker a unit has
--- from addons ("secret"), but the game keeps its own icon right: then that icon is
--- moved onto our plate, like the game's debuffs, and put back when our plate goes.
+-- The raid marker: the game's own, always. It stays on the game's plate, and the game
+-- decides when it shows and which marker it is (it knows, even when the client won't tell
+-- addons); Hearthbound only lets it be seen through the game's faded-out plate (it ignores
+-- the plate's fade) and keeps it in one place, left of our bar. A client with no such icon
+-- gets ours, drawn from the marker the game names.
 local function GameRaidFrame(plate)
     local uf = GameFrame(plate)
     if not uf then return nil end
@@ -586,33 +588,20 @@ local function RaidIconOf(f)
     return type(icon) == "table" and icon.Show and icon or nil
 end
 
--- the borrowed icon in our marker's spot, exactly: left of the bar, our marker's size,
--- and shown. (Borrowed only while the client says there is a marker but won't say
--- which, so it always has one to show - even when the game hides its own, as it may
--- on plates that aren't your target.)
-local function PlaceRaid(f)
+-- the game's icon in our marker's spot: left of the bar, our marker's size, above our plate
+local function AnchorRaid(f)
     local d = f.hbOn
     if not d or f.hbPlacing then return end
     f.hbPlacing = true -- (the hooks below fire on our own moves too)
-    if f:GetParent() ~= d.raidFrame then f:SetParent(d.raidFrame) end
     f:ClearAllPoints()
     f:SetPoint("CENTER", d.raidFrame, "CENTER", 0, 0)
     if f.SetSize then f:SetSize(RAID_SIZE, RAID_SIZE) end
     if f.SetFrameLevel then f:SetFrameLevel(d.raidFrame:GetFrameLevel() + 1) end
-    f:SetAlpha(1)
-    f:Show()
-    local icon = RaidIconOf(f)
-    if icon and icon ~= f then
-        icon:SetAlpha(1)
-        icon:Show()
-    end
     f.hbPlacing = false
 end
 
--- onto our plate's marker spot (d), or back to the game's plate (d nil). While it's ours,
--- the game moving it (it lays its plate out again now and then) puts it straight back,
--- so it never wanders off
-local function MoveRaid(plate, d)
+-- show the game's icon with our plate (d), or hand it back as it was (d nil)
+local function AdoptRaid(plate, d)
     local f = plate and GameRaidFrame(plate)
     if not f then return false end
     if d then
@@ -620,31 +609,30 @@ local function MoveRaid(plate, d)
             f.hbHome = { parent = f:GetParent(), points = {}, w = f.GetWidth and f:GetWidth(), h = f.GetHeight and f:GetHeight() }
             for i = 1, (f.GetNumPoints and f:GetNumPoints() or 0) do f.hbHome.points[i] = { f:GetPoint(i) } end
         end
-        if not f.hbHooked and hooksecurefunc then
-            f.hbHooked = true
-            -- the game moving, hiding or fading its icon while it's ours: straight back
-            local function Back() if f.hbOn and not f.hbPlacing then PlaceRaid(f) end end
-            for _, method in ipairs({ "SetPoint", "SetAllPoints", "ClearAllPoints", "SetParent", "SetSize", "Hide" }) do
+        if not f.hbRaidHooked and hooksecurefunc then
+            f.hbRaidHooked = true
+            -- the game laying its plate out again: the icon back in its place (only where
+            -- it sits - showing it, hiding it and which marker are the game's to decide)
+            local function Back() if f.hbOn and not f.hbPlacing then AnchorRaid(f) end end
+            for _, method in ipairs({ "SetPoint", "SetAllPoints", "ClearAllPoints", "SetSize" }) do
                 if f[method] then hooksecurefunc(f, method, Back) end
             end
-            if f.SetShown then hooksecurefunc(f, "SetShown", function(_, shown) if not shown then Back() end end) end
-            if f.SetAlpha then hooksecurefunc(f, "SetAlpha", function(_, a) if a ~= 1 then Back() end end) end
-            local icon = RaidIconOf(f)
-            if icon and icon ~= f then
-                if icon.Hide then hooksecurefunc(icon, "Hide", Back) end
-                if icon.SetShown then hooksecurefunc(icon, "SetShown", function(_, shown) if not shown then Back() end end) end
-                if icon.SetAlpha then hooksecurefunc(icon, "SetAlpha", function(_, a) if a ~= 1 then Back() end end) end
-            end
         end
-        f.hbOn = d
-        local _, relative = f:GetPoint(1)
-        if f:GetParent() ~= d.raidFrame or relative ~= d.raidFrame then PlaceRaid(f) else f:SetAlpha(1) end
+        -- seen through the game's faded plate; a client that can't: onto our plate instead
+        if not (f.SetIgnoreParentAlpha and pcall(f.SetIgnoreParentAlpha, f, true)) and f:GetParent() ~= d.raidFrame then
+            f:SetParent(d.raidFrame)
+        end
+        if f.hbOn ~= d then
+            f.hbOn = d
+            AnchorRaid(f)
+        end
         return true
     end
     f.hbOn = nil
     local home = f.hbHome
     if home then
-        f:SetParent(home.parent)
+        if f.SetIgnoreParentAlpha then pcall(f.SetIgnoreParentAlpha, f, false) end
+        if f:GetParent() ~= home.parent then f:SetParent(home.parent) end
         f:ClearAllPoints()
         for _, p in ipairs(home.points) do f:SetPoint(unpack(p)) end
         if home.w and home.h and f.SetSize then f:SetSize(home.w, home.h) end
@@ -653,31 +641,28 @@ local function MoveRaid(plate, d)
     return true
 end
 
--- a marker's icon on a texture: the game's way, else the icon sheet's own cells
+-- our own icon, for a client without the game's: the game's way, else the icon sheet's cells
 local function RaidIcon(tex, i)
     if SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, tex, i) then return end
     local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
     tex:SetTexCoord(col / 4, (col + 1) / 4, row / 4, (row + 1) / 4)
 end
 
--- the raid marker, left of the bar
+-- the raid marker, left of the bar: the game's own icon
 local function Raid(d, unit)
-    local plate = d:GetParent()
-    local i = GetRaidTargetIndex and Raw(GetRaidTargetIndex, unit)
-    if Secret(i) then
-        -- the client won't say which: the game's own icon, moved onto our plate
+    if AdoptRaid(d:GetParent(), d) then
         d.raid:Hide()
-        d.raidSource = MoveRaid(plate, d) and "the game's icon" or "hidden, and no game icon to show"
+        d.raidSource = "the game's own icon"
         return
     end
-    MoveRaid(plate, nil)
-    if type(i) == "number" and i >= 1 and i <= 8 then
+    local i = GetRaidTargetIndex and Raw(GetRaidTargetIndex, unit)
+    if not Secret(i) and type(i) == "number" and i >= 1 and i <= 8 then
         RaidIcon(d.raid, i)
         d.raid:Show()
         d.raidSource = "ours (" .. i .. ")"
     else
         d.raid:Hide()
-        d.raidSource = "none"
+        d.raidSource = Secret(i) and "hidden from addons, and no game icon" or "none"
     end
 end
 
@@ -935,7 +920,7 @@ local function Update(unit, what)
     else
         if plate.hb then plate.hb:Hide() end
         Try(MoveAuras, plate, nil)
-        Try(MoveRaid, plate, nil)
+        Try(AdoptRaid, plate, nil)
         GameArt(plate, true)
         local m = (status or plate.hbThreat) and UnderBar(plate)
         if m then PaintThreat(m, status, pct) end
@@ -1186,7 +1171,7 @@ function ns.PlateMarkersDebug()
         ns.Print(format("|cff999999plates|r %s%s: the game says %s; shown %s; the game's icon %s%s",
             unit, Safe(UnitIsUnit, unit, "target") == true and " (target)" or "",
             Show(GetRaidTargetIndex and Raw(GetRaidTargetIndex, unit)), Show(d and d.raidSource),
-            f and ((d and f:GetParent() == d.raidFrame) and "on our plate" or "on the game's plate") or "not found",
+            f and ((d and f.hbOn == d) and "beside our bar" or "with the game's plate") or "not found",
             f and format(" (%s, icon %s)", f:IsShown() and "shown" or "hidden", icon and (icon:IsShown() and "shown" or "hidden") or "?") or ""))
     end)
     if not any then ns.Print("|cff999999plates|r no nameplates showing (press V)") end
@@ -1244,7 +1229,7 @@ table.insert(ns.inits, function()
             plate.hb.cast:Hide()
             plate.hb.threat.pulse:Stop()
             Try(MoveAuras, plate, nil)
-            Try(MoveRaid, plate, nil)
+            Try(AdoptRaid, plate, nil)
             plate.hb:Hide()
         end
         if plate.hbThreat then
