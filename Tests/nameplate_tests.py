@@ -117,9 +117,11 @@ check("name line: the level (coloured), then the name", "9" in d1.level._text an
 check("...an elite gets a +", "9+" in d2.level._text, d2.level._text)
 check("health bar at 35%, hostile red, 35% shown", round(d1.hp._value, 2) == 0.35 and rgb(d1.hp._color)[0] > 0.6 and d1.hpText._text == "35%",
       (d1.hp._value, rgb(d1.hp._color), d1.hpText._text))
-check("...a full one shows no %", d2.hpText._text == "", d2.hpText._text)
+check("...and its health as a number on the left", d1.hpNum._text == "35", d1.hpNum._text)
+check("...a full one: its number and 100%", d2.hpText._text == "100%" and d2.hpNum._text == "100", (d2.hpNum._text, d2.hpText._text))
 src = open(os.path.join(ADDON, "NamePlates.lua"), encoding="utf-8").read()
-check("...in the middle of the bar", 'd.hpText:SetPoint("CENTER", d, "CENTER", 0, 0)' in src)
+check("...the number at the bar's left end, the % at its right",
+      'd.hpNum:SetPoint("LEFT", d, "LEFT", 4, 0)' in src and 'd.hpText:SetPoint("RIGHT", d, "RIGHT", -4, 0)' in src)
 p1.UnitFrame.SetAlpha(p1.UnitFrame, 1)
 check("the game's art stays hidden when it resets its alpha", p1.UnitFrame._alpha == 0, p1.UnitFrame._alpha)
 check("raid marker shown (skull)", d1.raid._shown and d1.raid._raid == 8)
@@ -256,6 +258,11 @@ for _ in range(25):
     d4._scripts.OnUpdate(d4, 0.05)
 check("...and slides down to it", abs(d4.hp._value - 0.3) < 0.01, d4.hp._value)
 check("the game's bar itself is hidden (not just its plate frame)", p4.UnitFrame.healthBar._alpha == 0 and p4.UnitFrame._alpha == 0)
+check("the number on the left is the game's bar's figure too", d4.hpNum._text == "30", d4.hpNum._text)
+p4.UnitFrame.healthBar.SetMinMaxValues(p4.UnitFrame.healthBar, 0, 24000)
+p4.UnitFrame.healthBar.SetValue(p4.UnitFrame.healthBar, 15360)
+check("...a big one shortened (15.4k), with its % on the right", d4.hpNum._text == "15.4k" and d4.hpText._text == "64%",
+      (d4.hpNum._text, d4.hpText._text))
 
 # the bar is 16 high; the raid marker sits above the plate, over everything on it
 check("the health bar is 16 pixels tall", d1._h == 16, d1._h)
