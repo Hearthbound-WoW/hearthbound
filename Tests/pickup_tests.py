@@ -217,6 +217,35 @@ check("/hb pickup wail opens Wailing Caverns", bool(win._shown) and ns.cdb.picku
 check("...and it's remembered as open, for after a /reload", ns.cdb.pickup.open is True)
 ns.CloseDungeonPickup()
 check("closing forgets that", ns.cdb.pickup.open is None)
+# 5. the levelling guide's card: a pick-up that needs a quest you haven't done shows a
+# "Missing first" line; clicking it marks that quest
+L.eval("""function(ns)
+    ns.db.guide, ns.db.guideListLayout = true, false
+    if ns.ToggleGuide and not (HearthboundGuideFrame and HearthboundGuideFrame:IsShown()) then ns.RefreshAll() end
+    local st = ns.GuideCurrent()
+    W.blockedQ = st and st.q
+    W.marks = {}
+    ns.SetGuideMarker = function(m, x, y, title) table.insert(W.marks, title) return true end
+    local why = ns.QuestieWhyNot
+    ns.QuestieWhyNot = function(id) if id == W.blockedQ then return "needs one of: The One Before (991)" end return why(id) end
+    local chain = ns.QuestieChain
+    ns.QuestieChain = function(id)
+        if id == W.blockedQ then
+            return { { id = 991, title = "The One Before", level = 5, start = { giver = "Ana", mapID = 1411, x = 40, y = 60 } } }
+        end
+        return chain and chain(id) or {}
+    end
+    ns.QuestieIsDoable = function(id) return id ~= W.blockedQ end
+    ns.GuideRefresh()
+end""")(ns)
+G.MOCK.RunTimers()
+gf = G.HearthboundGuideFrame
+line = gf and gf.cv and gf.cv.missLine
+check("the guide card shows the quest you're missing first", line is not None and bool(line._shown)
+      and "The One Before" in str(line.text._text), line and (line._shown, line.text._text))
+if line is not None:
+    line._scripts.OnClick(line, "LeftButton")
+check("...and clicking it marks it", list(G.W.marks.values())[-1:] == ["The One Before"], list(G.W.marks.values()))
 errs = [str(e)[:200] for e in list(G.MOCK.errors.values())]
 check("no errors", not errs, errs[:3])
 

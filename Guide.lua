@@ -1462,7 +1462,9 @@ function ns.GuidePick(index)
     else
         Go(index)
     end
-    MarkStep()
+    -- a pick-up that needs another quest first: mark that one (the arrow goes there)
+    local miss = K.MissingFirst and K.MissingFirst(s)
+    if miss then K.MarkMissing(miss, s) else MarkStep() end
     -- a quest that's in your log: make it the game's focused quest too
     if s.q and (s.t == "C" or s.t == "T") then
         local q
@@ -2428,8 +2430,8 @@ local function Details(s)
         if why and why:find("^needs level") then
             lines[#lines + 1] = format("|cffffd200Needs level %d.|r |cff999999The guide carries on and comes back to it when you get there.|r", RequiredLevel(s.q) or 0)
         elseif why then
-            local find = why:find("^needs ") and ns.GuideMissingChain(s.q)
-                and " Right-click the step, Find what's missing first, to mark it on the map." or ""
+            local miss = why:find("^needs [oa]") and K.MissingFirst(s)
+            local find = miss and (" Click the step to mark " .. miss.title .. " on the map (right-click: the whole chain).") or ""
             lines[#lines + 1] = "|cffff8844Can't take it yet: " .. why .. ".|r |cff999999Press > to leave it for later - it comes back on the to-do line when you can." .. find .. "|r"
         elseif TooHigh(s) then
             lines[#lines + 1] = format("|cffff8844Level %d - well above you.|r |cff999999Press > to leave it for later; it comes back when you're nearer its level.|r", QuestLevel(s.q) or 0)
@@ -3638,6 +3640,26 @@ function K.BuildCard()
     cv.thenRule = cv:CreateTexture(nil, "ARTWORK")
     cv.thenRule:SetColorTexture(1, 1, 1, 0.08)
     cv.thenRule:SetHeight(1)
+    -- a pick-up that needs another quest first: the one you're missing, to click and mark
+    cv.missLine = CreateFrame("Button", nil, cv)
+    cv.missLine:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    cv.missLine.text = ns.Text(cv.missLine, 10, { 1, 0.62, 0.36, 1 })
+    cv.missLine.text:SetPoint("LEFT", 0, 0)
+    cv.missLine.text:SetWidth(WIDTH - 28)
+    cv.missLine.text:SetJustifyH("LEFT")
+    cv.missLine.text:SetWordWrap(false)
+    cv.missLine:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then K.MissingMenu(self.step) else K.MarkMissing(self.miss, self.step) end
+    end)
+    cv.missLine:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText("Missing first", 1, 1, 1)
+        GameTooltip:AddLine(format("%s needs it done before you can take it.", self.step and self.step.name or "This quest"),
+            0.8, 0.8, 0.8, true)
+        GameTooltip:AddLine("Click: mark it on the map (the arrow points there). Right-click: the whole chain.", 0.6, 0.6, 0.6, true)
+        GameTooltip:Show()
+    end)
+    cv.missLine:SetScript("OnLeave", function() GameTooltip:Hide() end)
     -- the footer: your pace, and how far through the zone you are
     cv.foot = ns.Text(cv, 10, ns.color.dim)
     cv.pct = ns.Text(cv, 10, ns.color.dim)
@@ -3787,6 +3809,24 @@ function K.RefreshCard()
     else
         cv.tip:Hide()
         cv.tipRule:Hide()
+    end
+    -- a pick-up here that needs another quest first: the one to click and mark
+    local miss, missStep
+    for _, j in ipairs(steps) do
+        miss = K.MissingFirst(list[j])
+        if miss then missStep = list[j] break end
+    end
+    if miss then
+        cv.missLine.miss, cv.missLine.step = miss, missStep
+        cv.missLine.text:SetText(format("Missing first: |cffffd200%s|r |cff999999(%s%s)|r  |cffffd200>|r", miss.title,
+            miss.what, miss.zone and (", " .. miss.zone) or ""))
+        cv.missLine:ClearAllPoints()
+        cv.missLine:SetPoint("TOPLEFT", 12, -(y + 2))
+        cv.missLine:SetSize(WIDTH - 24, 18)
+        cv.missLine:Show()
+        y = y + 22
+    else
+        cv.missLine:Hide()
     end
     -- then: the next place
     local nextJ = full and K.PlaceStart(1)
@@ -4317,7 +4357,7 @@ function ns.GuideMissingChain(q)
             if spot and not (spot.mapID and spot.x and spot.y) then spot = nil end
             local open = inLog or not ns.QuestieIsDoable or ns.QuestieIsDoable(c.id) ~= false
             local e = { id = c.id, title = c.title or ("Quest " .. c.id), level = c.level, what = what, spot = spot,
-                        inLog = inLog, open = open }
+                        zone = spot and MapName(spot.mapID), inLog = inLog, open = open }
             if not first and open then first, e.start = e, true end
             out[#out + 1] = e
         end
@@ -4325,14 +4365,28 @@ function ns.GuideMissingChain(q)
     return #out > 0 and out or nil
 end
 
+-- a pick-up you can't take yet because of a quest you haven't done: the part of its
+-- chain to mark (the one to start with that has a place), and the whole list
+function K.MissingFirst(s)
+    if not (s and s.t == "A" and s.q and not GameDone(s)) then return nil end
+    local why = ns.QuestieWhyNot and ns.QuestieWhyNot(s.q)
+    if not (PrereqMissing(s.q) or (type(why) == "string" and why:find("^needs [oa]"))) then return nil end
+    local chain = ns.GuideMissingChain(s.q)
+    if not chain then return nil end
+    for _, e in ipairs(chain) do if e.start and e.spot then return e, chain end end
+    for _, e in ipairs(chain) do if e.spot then return e, chain end end
+    return nil, chain
+end
+
 -- mark one part of the chain: Hearthbound's marker (map, minimap and the arrow), or a waypoint
-function K.MarkMissing(e)
+function K.MarkMissing(e, before)
     local sp = e and e.spot
     if not sp then return end
     if ns.SetGuideMarker and ns.SetGuideMarker(sp.mapID, sp.x, sp.y, e.title) then
         local zone = MapName(sp.mapID)
-        ns.Print(format("Marked |cffffd200%s|r on your map (%s%s) - the arrow points there.", e.title, e.what,
-            zone and (", " .. zone) or ""))
+        ns.Print(format("Marked |cffffd200%s|r on your map (%s%s)%s - the arrow points there.", e.title, e.what,
+            zone and (", " .. zone) or "",
+            before and before.name and (", needed before |cffffd200" .. before.name .. "|r") or ""))
     elseif ns.SetWaypoint then
         ns.SetWaypoint(sp.mapID, sp.x, sp.y, e.title)
     end
@@ -4352,7 +4406,7 @@ function K.MissingMenu(st)
         local text = format("%s%s|r%s |cff999999- %s%s|r%s", e.open and "|cffffd200" or "|cffa0a0a0", e.title,
             e.level and format(" [%d]", e.level) or "", e.what, e.spot and zone and (", " .. zone) or (e.spot and "" or ", no location known"),
             e.start and "  |cff33ff99start here|r" or "")
-        items[#items + 1] = { text, e.spot and function() K.MarkMissing(e) end or nil }
+        items[#items + 1] = { text, e.spot and function() K.MarkMissing(e, st) end or nil }
     end
     items[#items + 1] = { "|cff999999Cancel|r", nil }
     ns.GuideMenu("Before " .. (st.name or "this quest") .. ": choose one to mark", items)
