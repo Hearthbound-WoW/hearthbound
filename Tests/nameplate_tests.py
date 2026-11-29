@@ -336,7 +336,7 @@ check("...a client that can't: the game's icon comes onto our plate",
 
 # stacking: the game's own stacking nameplates, a small gap apart, on by default; what you had comes back
 L.execute("""
-CV = { nameplateMotion = "0", nameplateOverlapV = "1.1" }
+CV = { nameplateMotion = "0", nameplateOverlapV = "1.1", nameplateOverlapH = "0.8" }
 C_CVar = { GetCVar = function(k) return CV[k] end, SetCVar = function(k, v) CV[k] = tostring(v) return true end }
 InCombatLockdown = function() return MOCK.inCombat == true end
 PSIZE = { 110, 45 }
@@ -349,6 +349,8 @@ ns.db.plateStackGap = 1.2
 ns.RefreshAll()
 check("on: pulled mobs' plates stack", G.CV.nameplateMotion == "1", G.CV.nameplateMotion)
 check("...a small gap apart (the setting)", G.CV.nameplateOverlapV == "1.20", G.CV.nameplateOverlapV)
+check("...and plates that overlap at all side to side stack, not just ones nearly on top of each other",
+      G.CV.nameplateOverlapH == "1.05", G.CV.nameplateOverlapH)
 check("...the game's invisible plates sized to ours: an even stack, and a click lands on the bar you meant",
       G.PSIZE[1] == 138 and G.PSIZE[2] == 44, list(G.PSIZE.values()))
 L.eval("function() NamePlateDriverFrame = NamePlateDriverFrame end")()
@@ -359,8 +361,8 @@ ns.db.hbPlates = True
 ns.RefreshAll()
 ns.db.plateStacking = False
 ns.RefreshAll()
-check("stacking off: what you had before comes back", G.CV.nameplateMotion == "0" and G.CV.nameplateOverlapV == "1.1",
-      (G.CV.nameplateMotion, G.CV.nameplateOverlapV))
+check("stacking off: what you had before comes back", G.CV.nameplateMotion == "0" and G.CV.nameplateOverlapV == "1.1"
+      and G.CV.nameplateOverlapH == "0.8", (G.CV.nameplateMotion, G.CV.nameplateOverlapV, G.CV.nameplateOverlapH))
 L.execute("MOCK.inCombat = true")
 ns.db.plateStacking = True
 ns.RefreshAll()
