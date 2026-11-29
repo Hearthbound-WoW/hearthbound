@@ -336,7 +336,8 @@ check("...a client that can't: the game's icon comes onto our plate",
 
 # stacking: the game's own stacking nameplates, a small gap apart, on by default; what you had comes back
 L.execute("""
-CV = { nameplateMotion = "0", nameplateOverlapV = "1.1", nameplateOverlapH = "0.8" }
+CV = { nameplateMotion = "0", nameplateOverlapV = "1.1", nameplateOverlapH = "0.8", nameplateSelectedScale = "1.2",
+       nameplateMinScale = "0.8", nameplateMaxScale = "1" }
 C_CVar = { GetCVar = function(k) return CV[k] end, SetCVar = function(k, v) CV[k] = tostring(v) return true end }
 InCombatLockdown = function() return MOCK.inCombat == true end
 PSIZE = { 110, 45 }
@@ -351,6 +352,9 @@ check("on: pulled mobs' plates stack", G.CV.nameplateMotion == "1", G.CV.namepla
 check("...a small gap apart (the setting)", G.CV.nameplateOverlapV == "1.20", G.CV.nameplateOverlapV)
 check("...and plates that overlap at all side to side stack, not just ones nearly on top of each other",
       G.CV.nameplateOverlapH == "1.05", G.CV.nameplateOverlapH)
+check("...every plate the same size (your target's not bigger, far ones not smaller), so the column is even",
+      G.CV.nameplateSelectedScale == "1" and G.CV.nameplateMinScale == "1", (G.CV.nameplateSelectedScale, G.CV.nameplateMinScale))
+check("...a setting the client doesn't have is left alone", G.CV.nameplateLargerScale is None)
 # the game's plates staying small (a client that won't let addons size them): the spacing is worked
 # out from how big they really are, so ours still sit one above another, a small gap apart
 for plate in (p1, p2):
@@ -376,7 +380,8 @@ ns.RefreshAll()
 ns.db.plateStacking = False
 ns.RefreshAll()
 check("stacking off: what you had before comes back", G.CV.nameplateMotion == "0" and G.CV.nameplateOverlapV == "1.1"
-      and G.CV.nameplateOverlapH == "0.8", (G.CV.nameplateMotion, G.CV.nameplateOverlapV, G.CV.nameplateOverlapH))
+      and G.CV.nameplateOverlapH == "0.8" and G.CV.nameplateSelectedScale == "1.2" and G.CV.nameplateMinScale == "0.8",
+      (G.CV.nameplateMotion, G.CV.nameplateOverlapV, G.CV.nameplateOverlapH, G.CV.nameplateSelectedScale))
 L.execute("MOCK.inCombat = true")
 ns.db.plateStacking = True
 ns.RefreshAll()

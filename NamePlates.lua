@@ -1065,6 +1065,9 @@ local function GamePlateSize()
 end
 
 local stackUsed = {} -- what stacking was last set to, and the game's plate size it was worked out from
+-- the game's plate scaling: your target's plate bigger, far ones smaller - with stacking on,
+-- every plate the same size, so the column is even (what you had comes back when it's off)
+local SCALES = { "nameplateSelectedScale", "nameplateMinScale", "nameplateMaxScale", "nameplateLargerScale" }
 local warnedStack = false
 
 local function ApplyStacking()
@@ -1074,10 +1077,18 @@ local function ApplyStacking()
     local was = ns.db.plateStackWas
     if ns.db.plateStacking then
         if not was then
-            ns.db.plateStackWas = { motion = GetCV("nameplateMotion"), overlap = GetCV("nameplateOverlapV"),
-                                    overlapH = GetCV("nameplateOverlapH") }
+            was = { motion = GetCV("nameplateMotion"), overlap = GetCV("nameplateOverlapV"),
+                    overlapH = GetCV("nameplateOverlapH") }
+            ns.db.plateStackWas = was
         elseif was.overlapH == nil then
             was.overlapH = GetCV("nameplateOverlapH") or false -- (noted before this setting was ours)
+        end
+        if not was.scales then
+            was.scales = {}
+            for _, name in ipairs(SCALES) do was.scales[name] = GetCV(name) or false end
+        end
+        for _, name in ipairs(SCALES) do
+            if was.scales[name] then SetCV(name, "1") end
         end
         PlateSize() -- (first: the game's plates sized to ours, where it lets us)
         SetCV("nameplateMotion", "1")
@@ -1103,6 +1114,9 @@ local function ApplyStacking()
         SetCV("nameplateMotion", was.motion or "0")
         if was.overlap then SetCV("nameplateOverlapV", was.overlap) end
         if was.overlapH then SetCV("nameplateOverlapH", was.overlapH) end
+        for name, value in pairs(was.scales or {}) do
+            if value then SetCV(name, value) end
+        end
         ns.db.plateStackWas = nil
     end
     PlateSize()
@@ -1148,13 +1162,14 @@ function ns.PlateStackDebug()
         local name = type(c) == "table" and c.command or c
         if type(name) == "string" then
             local lower = name:lower()
-            if lower:find("nameplate", 1, true) and (lower:find("motion") or lower:find("stack") or lower:find("overlap")) then
+            if lower:find("nameplate", 1, true) and (lower:find("motion") or lower:find("stack") or lower:find("overlap")
+                or lower:find("scale")) then
                 found[#found + 1] = name .. "=" .. Show(GetCV(name))
             end
         end
     end
     if #found == 0 then
-        for _, name in ipairs({ "nameplateMotion", "nameplateOverlapV", "nameplateOverlapH" }) do
+        for _, name in ipairs({ "nameplateMotion", "nameplateOverlapV", "nameplateOverlapH", unpack(SCALES) }) do
             found[#found + 1] = name .. "=" .. Show(GetCV(name))
         end
     end
