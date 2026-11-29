@@ -10,6 +10,13 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.13.2", items = {
+        { "A mini levelling panel",
+          "The panel now comes in three sizes: full, compact, and mini - one slim row with your level, the XP bar and how far through it you are (hover the bar for the numbers). Switch with the button in the panel's corner, the Mini panel setting or /hb panel; /hb panel hide turns it off.",
+          settings = "layout" },
+        { "Cards are collected quietly",
+          "Defeating a new enemy still adds its card to your collection (/hb cards), but without the pop-up, chat line or sound. Want any of them back? Switch them on in the card settings." },
+    } },
     { version = "0.13.1", items = {
         { "Find the quest you're missing",
           "A guide step you can't take yet because it needs another quest first: click it, and the quest you're missing is marked on your map and minimap, with the arrow pointing there (its giver, where to do it, or its hand-in). The guide card shows it on a Missing first line, and right-clicking the step lists the whole chain to choose from." },
