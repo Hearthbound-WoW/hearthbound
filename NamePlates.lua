@@ -1070,6 +1070,41 @@ local stackUsed = {} -- what stacking was last set to, and the game's plate size
 local SCALES = { "nameplateSelectedScale", "nameplateMinScale", "nameplateMaxScale", "nameplateLargerScale" }
 local warnedStack = false
 
+-- Newer clients have no nameplateMotion: which kinds of plate stack is a set of on/off
+-- switches in one setting, nameplateStackingTypes (a "bitfield", read and set a switch at a
+-- time). The game names the kinds in an Enum (found by its name, whatever it's called).
+local STACK_TYPES = "nameplateStackingTypes"
+local MAX_STACK_BIT = 16
+
+local function StackTypesEnum()
+    if type(Enum) ~= "table" then return nil end
+    for name, t in pairs(Enum) do
+        local lower = type(name) == "string" and name:lower() or ""
+        if type(t) == "table" and lower:find("nameplate", 1, true) and lower:find("stack", 1, true) then return name, t end
+    end
+end
+
+local function HasStackTypes()
+    return C_CVar and C_CVar.SetCVarBitfield and GetCV(STACK_TYPES) ~= nil
+end
+
+-- every kind of plate stacks: each switch on (the ones the game names, and the rest of the
+-- set, as the switches may count from 0 or from 1)
+local function StackAllTypes()
+    for i = 0, MAX_STACK_BIT do pcall(C_CVar.SetCVarBitfield, STACK_TYPES, i, true) end
+end
+
+-- the switches as they are, for /hb plates stack: "1 2" (the ones that are on)
+local function StackBits()
+    if not (C_CVar and C_CVar.GetCVarBitfield) then return "?" end
+    local on = {}
+    for i = 0, MAX_STACK_BIT do
+        local ok, v = pcall(C_CVar.GetCVarBitfield, STACK_TYPES, i)
+        if ok and v and not Secret(v) and v ~= 0 and v ~= false then on[#on + 1] = tostring(i) end
+    end
+    return #on > 0 and table.concat(on, " ") or "none"
+end
+
 local function ApplyStacking()
     if not ns.db then return end
     if InCombatLockdown and InCombatLockdown() then stackPending = true return end
@@ -1091,7 +1126,11 @@ local function ApplyStacking()
             if was.scales[name] then SetCV(name, "1") end
         end
         PlateSize() -- (first: the game's plates sized to ours, where it lets us)
-        SetCV("nameplateMotion", "1")
+        SetCV("nameplateMotion", "1") -- (older clients)
+        if HasStackTypes() then
+            if was.stackTypes == nil then was.stackTypes = GetCV(STACK_TYPES) or false end -- (as it was, exactly)
+            StackAllTypes()
+        end
         -- The game spaces stacked plates in ITS plate's heights, and only stacks ones that
         -- overlap side to side by its plate's width. Its plates may not be our size (some
         -- clients won't let addons change it): worked out from how big they really are, so
@@ -1105,15 +1144,17 @@ local function ApplyStacking()
         SetCV("nameplateOverlapH", format("%.2f", across))
         stackUsed.v, stackUsed.h, stackUsed.w, stackUsed.ph = v, across, w, h
         -- the game not taking it: say so once (the plates would pile up regardless)
-        if not warnedStack and GetCV("nameplateMotion") ~= nil and tostring(GetCV("nameplateMotion")) ~= "1" then
+        local motion = GetCV("nameplateMotion")
+        local refused = (motion ~= nil and tostring(motion) ~= "1") or (motion == nil and not HasStackTypes())
+        if not warnedStack and refused then
             warnedStack = true
-            ns.Print("Nameplates: your game didn't switch on stacked nameplates (it kept nameplateMotion at "
-                .. tostring(GetCV("nameplateMotion")) .. "). |cffc79c6e/hb plates stack|r says more.")
+            ns.Print("Nameplates: your game didn't switch on stacked nameplates. |cffc79c6e/hb plates stack|r says more.")
         end
     elseif was then
         SetCV("nameplateMotion", was.motion or "0")
         if was.overlap then SetCV("nameplateOverlapV", was.overlap) end
         if was.overlapH then SetCV("nameplateOverlapH", was.overlapH) end
+        if was.stackTypes then SetCV(STACK_TYPES, was.stackTypes) end
         for name, value in pairs(was.scales or {}) do
             if value then SetCV(name, value) end
         end
@@ -1175,6 +1216,14 @@ function ns.PlateStackDebug()
     end
     table.sort(found)
     P("the client's stacking settings: " .. table.concat(found, ", "))
+    if GetCV(STACK_TYPES) ~= nil then
+        local enumName, enum = StackTypesEnum()
+        local names = {}
+        for k, v in pairs(enum or {}) do names[#names + 1] = format("%s=%s", tostring(k), Show(v)) end
+        table.sort(names)
+        P(format("%s switches on: %s; the game's kinds (%s): %s", STACK_TYPES, StackBits(), enumName or "no Enum found",
+            #names > 0 and table.concat(names, ", ") or "-"))
+    end
 end
 
 ---------------------------------------------------------------------------

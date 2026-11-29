@@ -389,13 +389,35 @@ check("switched on in a fight: waits (the game may refuse then)", G.CV.nameplate
 L.execute("MOCK.inCombat = false")
 fire("PLAYER_REGEN_ENABLED")
 check("...and applies once the fight's over", G.CV.nameplateMotion == "1")
+# a newer client (yours): no nameplateMotion - which kinds of plate stack is a set of switches in
+# nameplateStackingTypes, set a switch at a time
+L.execute("""
+CV = { nameplateOverlapV = "1.1", nameplateOverlapH = "0.8", nameplateStackingTypes = "\001" }
+BITS = {}
+C_CVar.SetCVarBitfield = function(name, i, v) if name == "nameplateStackingTypes" then BITS[i] = v and true or nil end end
+C_CVar.GetCVarBitfield = function(name, i) return BITS[i] == true end
+Enum = Enum or {}
+Enum.NamePlateStackType = { Enemy = 1, Friendly = 2 }
+""")
+ns.db.plateStacking = False
+ns.RefreshAll()
+ns.db.plateStackWas = None
+ns.db.plateStacking = True
+ns.RefreshAll()
+check("a newer client: every kind of plate's stacking switched on (enemies' too)", G.BITS[1] is True and G.BITS[2] is True,
+      list(G.BITS.keys()))
+ns.db.plateStacking = False
+ns.RefreshAll()
+check("...and off: the setting back exactly as it was", G.CV.nameplateStackingTypes == "\001", G.CV.nameplateStackingTypes)
+ns.db.plateStacking = True
+ns.RefreshAll()
 before = len(G.MOCK.printed)
 L.eval("function(ns) ns.PlateStackDebug() end")(ns)
 said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
 check("/hb plates stack says whether stacking's on, the sizes and the client's settings",
       any("stacking on" in m and "apart" in m for m in said) and any("done" in m for m in said)
       and any("the game's plates:" in m for m in said)
-      and any("nameplateMotion=1" in m for m in said), said)
+      and any("nameplateStackingTypes switches on" in m and "Enemy=1" in m for m in said), said)
 errs = [str(e)[:200] for e in list(G.MOCK.errors.values())]
 check("no errors", not errs, errs[:3])
 
