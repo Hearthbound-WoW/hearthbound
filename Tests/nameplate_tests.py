@@ -368,6 +368,12 @@ check("switched on in a fight: waits (the game may refuse then)", G.CV.nameplate
 L.execute("MOCK.inCombat = false")
 fire("PLAYER_REGEN_ENABLED")
 check("...and applies once the fight's over", G.CV.nameplateMotion == "1")
+before = len(G.MOCK.printed)
+L.eval("function(ns) ns.PlateStackDebug() end")(ns)
+said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
+check("/hb plates stack says whether stacking's on, the sizes and the client's settings",
+      any("stacking on" in m and "done" in m for m in said) and any("the game's plates:" in m for m in said)
+      and any("nameplateMotion=1" in m for m in said), said)
 errs = [str(e)[:200] for e in list(G.MOCK.errors.values())]
 check("no errors", not errs, errs[:3])
 
