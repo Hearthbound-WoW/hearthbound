@@ -2428,7 +2428,9 @@ local function Details(s)
         if why and why:find("^needs level") then
             lines[#lines + 1] = format("|cffffd200Needs level %d.|r |cff999999The guide carries on and comes back to it when you get there.|r", RequiredLevel(s.q) or 0)
         elseif why then
-            lines[#lines + 1] = "|cffff8844Can't take it yet: " .. why .. ".|r |cff999999Press > to leave it for later - it comes back on the to-do line when you can.|r"
+            local find = why:find("^needs ") and ns.GuideMissingChain(s.q)
+                and " Right-click the step, Find what's missing first, to mark it on the map." or ""
+            lines[#lines + 1] = "|cffff8844Can't take it yet: " .. why .. ".|r |cff999999Press > to leave it for later - it comes back on the to-do line when you can." .. find .. "|r"
         elseif TooHigh(s) then
             lines[#lines + 1] = format("|cffff8844Level %d - well above you.|r |cff999999Press > to leave it for later; it comes back when you're nearer its level.|r", QuestLevel(s.q) or 0)
         end
@@ -2654,6 +2656,10 @@ function ns.GuideStepMenu(anchor, st)
         items[#items + 1] = { "Unskip this step", function() ns.GuideSkipStep(st, false) end }
     elseif not GameDone(st) then
         items[#items + 1] = { "Skip this step", function() ns.GuideSkipStep(st, true) end }
+    end
+    -- a pick-up that needs another quest first: the parts you're missing, to mark one
+    if st.t == "A" and st.q and not GameDone(st) and K.MissingMenu and ns.GuideMissingChain(st.q) then
+        items[#items + 1] = { "|cffffd200Find what's missing first...|r", function() K.MissingMenu(st) end }
     end
     if st.dungeon then
         local d = ns.DungeonInfo and ns.DungeonInfo(st.dungeon)
@@ -4279,6 +4285,77 @@ end
 local function Pick(spots, mapID)
     for _, sp in ipairs(spots) do if sp.mapID == mapID then return sp end end
     return spots[1]
+end
+
+---------------------------------------------------------------------------
+-- A pick-up you can't take yet: the parts of its chain you haven't done, to
+-- choose one and mark it on the map (the arrow follows the marker there)
+---------------------------------------------------------------------------
+-- { { id, title, level, what, spot = { mapID, x, y } | nil, inLog, open, start } } in
+-- the order they're done, or nil when nothing before it is missing
+function ns.GuideMissingChain(q)
+    if not (q and ns.QuestieChain) then return nil end
+    local out, first = {}, nil
+    for _, c in ipairs(ns.QuestieChain(q) or K.NONE) do
+        if not c.lead and not c.done and not (ns.QuestDone and ns.QuestDone(c.id)) then
+            local inLog, complete = InLog(c.id)
+            local info = ns.QuestieQuestInfo and ns.QuestieQuestInfo(c.id)
+            local spot, what
+            if inLog and complete then
+                spot = info and info.finish
+                what = "ready: hand it in" .. (spot and spot.giver and (" to " .. spot.giver) or "")
+            elseif inLog then
+                local spots = ObjectiveSpots(c.id)
+                local pc, px, py = ns.PlayerWorldPos()
+                spot = ns.NearestSpot(spots, pc, px, py) or spots[1]
+                what = "in your log: do it"
+            else
+                spot = c.start or (info and info.start)
+                what = (spot and spot.giver and ("from " .. spot.giver))
+                    or (c.startItem and ("starts from " .. c.startItem)) or "giver not known"
+            end
+            if spot and not (spot.mapID and spot.x and spot.y) then spot = nil end
+            local open = inLog or not ns.QuestieIsDoable or ns.QuestieIsDoable(c.id) ~= false
+            local e = { id = c.id, title = c.title or ("Quest " .. c.id), level = c.level, what = what, spot = spot,
+                        inLog = inLog, open = open }
+            if not first and open then first, e.start = e, true end
+            out[#out + 1] = e
+        end
+    end
+    return #out > 0 and out or nil
+end
+
+-- mark one part of the chain: Hearthbound's marker (map, minimap and the arrow), or a waypoint
+function K.MarkMissing(e)
+    local sp = e and e.spot
+    if not sp then return end
+    if ns.SetGuideMarker and ns.SetGuideMarker(sp.mapID, sp.x, sp.y, e.title) then
+        local zone = MapName(sp.mapID)
+        ns.Print(format("Marked |cffffd200%s|r on your map (%s%s) - the arrow points there.", e.title, e.what,
+            zone and (", " .. zone) or ""))
+    elseif ns.SetWaypoint then
+        ns.SetWaypoint(sp.mapID, sp.x, sp.y, e.title)
+    end
+end
+
+-- the menu of a step's missing chain: choose a part to mark it
+function K.MissingMenu(st)
+    local chain = st and ns.GuideMissingChain(st.q)
+    if not chain then return end
+    local items = {}
+    for n, e in ipairs(chain) do
+        if n > 16 then -- a long chain: the first parts are the ones to do now
+            items[#items + 1] = { format("|cff999999+%d more after these|r", #chain - 16), nil }
+            break
+        end
+        local zone = e.spot and MapName(e.spot.mapID)
+        local text = format("%s%s|r%s |cff999999- %s%s|r%s", e.open and "|cffffd200" or "|cffa0a0a0", e.title,
+            e.level and format(" [%d]", e.level) or "", e.what, e.spot and zone and (", " .. zone) or (e.spot and "" or ", no location known"),
+            e.start and "  |cff33ff99start here|r" or "")
+        items[#items + 1] = { text, e.spot and function() K.MarkMissing(e) end or nil }
+    end
+    items[#items + 1] = { "|cff999999Cancel|r", nil }
+    ns.GuideMenu("Before " .. (st.name or "this quest") .. ": choose one to mark", items)
 end
 
 local function ClassStep(t, id, k, name, spot, who, level)
