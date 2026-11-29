@@ -95,8 +95,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Optional Hearthbound-styled nameplates with threat colours, raid markers beside them,
   and stacking (on by default) so a pull's plates sit one above another a small gap apart,
   each one easy to click and target
-- Each nameplate's health on its bar: the number on the left, the % on the right (and, as a
-  setting, a % on your player, target and focus frames)
+- Each nameplate's health on its bar: the number on the left, the % on the right
 - Rares near you at the top of the quest targets window, ready to target and mark
 - Minimap button, welcome-back summary on login, first-time setup wizard
 - A "What's new" window once after each update, with links to new settings (`/hb new`)
@@ -176,4 +175,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.13.3
+0.13.4

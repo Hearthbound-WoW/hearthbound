@@ -540,8 +540,6 @@ local function BuildSettingsPage(page)
         "When more than one mob is pulled, their nameplates stack one above another with a small gap between each, instead of piling up - click one to target it. With Hearthbound's nameplates, the game's (invisible) plates are sized to them, so the stack is even and a click lands on the mob you meant. (The game's own stacking nameplates; what you had before comes back when this is off. Changes out of combat.)")
     col:Slider("Space between stacked nameplates", "plateStackGap",
         "How far apart stacked nameplates sit, in plate heights: lower is tighter.", 0.8, 2, 0.05, "%.2f")
-    col:Check("Health % on my unit frames", "unitFramePercent",
-        "Also on the game's own player, target and focus frames: the health as a % in the middle of their health bars. (Enemy nameplates always show it in the middle of the bar.)")
     col:Check("Hide the threat glow on my unit frames", "hideFrameThreat",
         "The game's own red glow (and threat number) on your player and target frames - hidden, so threat only shows on the enemies.")
     col:Check("Threat % in a group", "threatPlatesText", "Your threat %, left of the bar in its colour - in a group or with a pet out (solo it's always you).")

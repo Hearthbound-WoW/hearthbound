@@ -10,6 +10,10 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.13.4", items = {
+        { "Your unit frames left alone",
+          "The optional health % on your own player, target and focus frames is gone: the health number and % belong on the nameplates, and that's where they stay." },
+    } },
     { version = "0.13.3", items = {
         { "Nameplates that stack",
           "When more than one enemy is pulled, Hearthbound's nameplates now sit one above another, a small gap apart, all the same size - click any one to target that enemy. On by default; Space between stacked nameplates sets the gap.",
