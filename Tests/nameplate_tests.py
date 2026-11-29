@@ -351,6 +351,20 @@ check("on: pulled mobs' plates stack", G.CV.nameplateMotion == "1", G.CV.namepla
 check("...a small gap apart (the setting)", G.CV.nameplateOverlapV == "1.20", G.CV.nameplateOverlapV)
 check("...and plates that overlap at all side to side stack, not just ones nearly on top of each other",
       G.CV.nameplateOverlapH == "1.05", G.CV.nameplateOverlapH)
+# the game's plates staying small (a client that won't let addons size them): the spacing is worked
+# out from how big they really are, so ours still sit one above another, a small gap apart
+for plate in (p1, p2):
+    plate.SetSize(plate, 100, 20)
+ns.RefreshAll()
+check("the game's plates small (100x20): spaced by our plate's height, not theirs (1.2 x 44 / 20)",
+      G.CV.nameplateOverlapV == "2.64", G.CV.nameplateOverlapV)
+check("...and ours overlapping side to side stack, though the game's are narrower (140 / 100)",
+      G.CV.nameplateOverlapH == "1.40", G.CV.nameplateOverlapH)
+for plate in (p1, p2):
+    plate.SetSize(plate, 138, 44)
+ns.RefreshAll()
+check("the game's plates our size: just the gap", G.CV.nameplateOverlapV == "1.20" and G.CV.nameplateOverlapH == "1.05",
+      (G.CV.nameplateOverlapV, G.CV.nameplateOverlapH))
 check("...the game's invisible plates sized to ours: an even stack, and a click lands on the bar you meant",
       G.PSIZE[1] == 138 and G.PSIZE[2] == 44, list(G.PSIZE.values()))
 L.eval("function() NamePlateDriverFrame = NamePlateDriverFrame end")()
@@ -374,7 +388,8 @@ before = len(G.MOCK.printed)
 L.eval("function(ns) ns.PlateStackDebug() end")(ns)
 said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
 check("/hb plates stack says whether stacking's on, the sizes and the client's settings",
-      any("stacking on" in m and "done" in m for m in said) and any("the game's plates:" in m for m in said)
+      any("stacking on" in m and "apart" in m for m in said) and any("done" in m for m in said)
+      and any("the game's plates:" in m for m in said)
       and any("nameplateMotion=1" in m for m in said), said)
 errs = [str(e)[:200] for e in list(G.MOCK.errors.values())]
 check("no errors", not errs, errs[:3])
