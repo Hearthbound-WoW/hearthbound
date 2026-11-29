@@ -118,6 +118,8 @@ check("...an elite gets a +", "9+" in d2.level._text, d2.level._text)
 check("health bar at 35%, hostile red, 35% shown", round(d1.hp._value, 2) == 0.35 and rgb(d1.hp._color)[0] > 0.6 and d1.hpText._text == "35%",
       (d1.hp._value, rgb(d1.hp._color), d1.hpText._text))
 check("...a full one shows no %", d2.hpText._text == "", d2.hpText._text)
+src = open(os.path.join(ADDON, "NamePlates.lua"), encoding="utf-8").read()
+check("...in the middle of the bar", 'd.hpText:SetPoint("CENTER", d, "CENTER", 0, 0)' in src)
 p1.UnitFrame.SetAlpha(p1.UnitFrame, 1)
 check("the game's art stays hidden when it resets its alpha", p1.UnitFrame._alpha == 0, p1.UnitFrame._alpha)
 check("raid marker shown (skull)", d1.raid._shown and d1.raid._raid == 8)

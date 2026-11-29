@@ -5,7 +5,7 @@ local ADDON_NAME, ns = ...
 -- Nameplates and Plater do it - so nothing of the game's look clashes with it.
 --   the name line: the level (coloured like quest difficulty, + elite, R rare), then the name
 --   the health bar: flat, on the addon's dark panel colour, crisp 1px border, faint sheen,
---     in soft reaction colours (class colours for players); health % inside when hurt.
+--     in soft reaction colours (class colours for players); health % in its middle when hurt.
 --     In a fight it takes the threat colour (a setting), so aggro shows at a glance
 --   the threat bar under it, in a fight: red - you have aggro, yellow - you're losing
 --     it (or about to pull it off someone), green - it's on someone else
@@ -312,7 +312,7 @@ local function Build(plate)
     d.edges = Edges(d.frame, "OVERLAY")
     EdgeColour(d.edges, 0, 0, 0, 1)
     d.hpText = Text(d.frame, 9)
-    d.hpText:SetPoint("RIGHT", d, "RIGHT", -3, 1)
+    d.hpText:SetPoint("CENTER", d, "CENTER", 0, 0) -- the health %, in the middle of the bar
     -- your threat, built into the bar: a line along its bottom, filled to your threat
     d.threat = CreateFrame("StatusBar", nil, d)
     d.threat:SetPoint("BOTTOMLEFT", d, "BOTTOMLEFT", 0, 0)
