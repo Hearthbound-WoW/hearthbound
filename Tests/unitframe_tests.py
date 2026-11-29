@@ -73,7 +73,9 @@ def text_on(bar):
     return None, None
 
 
-check("on by default", ns.db.unitFramePercent is True)
+check("off by default (the game's own frames left as they are)", ns.db.unitFramePercent is False)
+ns.db.unitFramePercent = True
+ns.RefreshAll()
 txt, pfs = text_on(G.PlayerFrame.healthbar)
 check("your health % in the middle of the player frame's bar", txt == "57%", txt)
 check("...the game's own text under it hidden", G.PlayerFrame.healthbar.TextString._alpha == 0)
