@@ -74,6 +74,7 @@ GuideItemButton.lua
 GuideLogTidy.lua
 GuideMap.lua
 DungeonPickup.lua
+DungeonRun.lua
 Grind.lua
 Minimap.lua
 Journey.lua

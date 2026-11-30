@@ -411,6 +411,8 @@ local function BuildSettingsPage(page)
     col:Check("Step numbers", "guideStepNumbers", "Each step's number in the route, on the right.")
     col:Header("What to leave out")
     col:Check("Skip group (elite) quests", "guideSkipGroup", "Leaves out quests marked Group - elite quests outside dungeons.")
+    col:Check("Dungeon run window", "dungeonRun",
+        "In a dungeon: a small window with the run's time, the XP from your kills and the gold you've made, and the dungeon's bosses as portraits, crossed off as they die (rares you meet get a row too). Leaving prints the run's summary. /hb run brings it back after closing it.")
     col:Check("Skip dungeons", "guideSkipDungeons",
         "Leaves dungeon runs out of the guide. Otherwise it picks up a dungeon's quests on the way, sends you in at the right level and hands them in after. Each dungeon can also be left out on its own page in the Dungeons tab, or by right-clicking its step.")
     local unskip = col:Button("Stop skipping right-clicked quests", function() if ns.GuideCommand then ns.GuideCommand("unskip") end end)

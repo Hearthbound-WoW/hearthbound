@@ -149,7 +149,7 @@ function ns.RaresNearby()
                 if c == continent and x then yards = math.sqrt((x - wx) ^ 2 + (y - wy) ^ 2) end
             end
             -- a nameplate seen a moment ago: it's right here
-            out[#out + 1] = { name = r.name, level = r.level, class = r.class, spot = r.spot, yards = yards,
+            out[#out + 1] = { name = r.name, id = r.id, level = r.level, class = r.class, spot = r.spot, yards = yards,
                               inSight = r.inSight and now - r.seen < SCAN_EVERY * 3 }
         end
     end
