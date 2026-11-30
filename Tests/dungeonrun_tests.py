@@ -194,6 +194,22 @@ check("/hb run brings it back", win._shown)
 ns.db.dungeonRun = False
 ns.RefreshAll()
 check("the setting off: no window", not win._shown)
+# Settings: grouped by feature, the run window's switch on a Dungeons page of its own
+import re
+L.eval("function(ns) ns.ShellOpen('settings') end")(ns)
+menu = ns.SettingsMenu()
+items = [(bool(menu[k].header), str(menu[k].label)) for k in range(1, len(menu) + 1)]
+heads = [label for head, label in items if head]
+check("settings grouped by feature: General, Levelling, Combat & dungeons, Extras, Account",
+      heads == ["General", "Levelling", "Combat & dungeons", "Extras", "Account"], heads)
+pages = [label for head, label in items if not head]
+check("...with Enemy nameplates and Dungeons pages of their own", "Enemy nameplates" in pages and "Dungeons" in pages, pages)
+opts = open(os.path.join(ADDON, "Options.lua"), encoding="utf-8").read()
+dpage = opts[opts.index('col = In("dungeons")'):opts.index("col = In(", opts.index('col = In("dungeons")') + 5)]
+check("the Dungeons page has the switch for the dungeon run window", '"dungeonRun"' in dpage, dpage[:200])
+keys = set(re.findall(r'\{ key = "([a-z]+)", label', opts))
+links = set(re.findall(r'settings = "([a-z]+)"', open(os.path.join(ADDON, "WhatsNew.lua"), encoding="utf-8").read()))
+check("every What's new link opens a settings page that exists", links <= keys, links - keys)
 errs = [str(e)[:200] for e in list(G.MOCK.errors.values())]
 check("no errors", not errs, errs[:3])
 

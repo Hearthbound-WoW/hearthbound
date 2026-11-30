@@ -13,7 +13,7 @@ ns.WHATS_NEW = {
     { version = "0.14.0", items = {
         { "A window for each dungeon run",
           "Go into a dungeon and a small window shows how long the run has taken, the XP from your kills and the gold you've made, with the dungeon's bosses as portraits, crossed off as they die - and a row for any rares you meet. Click a portrait to target that boss and mark it with a skull. Leaving prints the run's summary; a reset starts a fresh run. /hb run brings it back after closing it.",
-          settings = "guide" },
+          settings = "dungeons" },
     } },
     { version = "0.13.4", items = {
         { "Your unit frames left alone",
@@ -22,14 +22,14 @@ ns.WHATS_NEW = {
     { version = "0.13.3", items = {
         { "Nameplates that stack",
           "When more than one enemy is pulled, Hearthbound's nameplates now sit one above another, a small gap apart, all the same size - click any one to target that enemy. On by default; Space between stacked nameplates sets the gap.",
-          settings = "layout" },
+          settings = "plates" },
         { "Bigger, clearer nameplates",
           "The nameplate bar is longer and taller, shows the enemy's health as a number on the left and a % on the right, and the raid marker sits left of the bar - the game's own marker, so it's always right and stays put." },
     } },
     { version = "0.13.2", items = {
         { "A mini levelling panel",
           "The panel now comes in three sizes: full, compact, and mini - one slim row with your level, the XP bar and how far through it you are (hover the bar for the numbers). Switch with the button in the panel's corner, the Mini panel setting or /hb panel; /hb panel hide turns it off.",
-          settings = "layout" },
+          settings = "panel" },
         { "Cards are collected quietly",
           "Defeating a new enemy still adds its card to your collection (/hb cards), but without the pop-up, chat line or sound. Want any of them back? Switch them on in the card settings." },
     } },
@@ -108,7 +108,7 @@ ns.WHATS_NEW = {
           "Every starting zone now leads on to Silverpine Forest, then The Barrens. From 30 to 40 the route runs through Hillsbrad, Thousand Needles, Stranglethorn, Dustwallow, Arathi and the Badlands. There are more quests and less grinding, and your place in the guide carries over." },
         { "Dungeons in the guide",
           "The guide picks up dungeon quests on the way, sends you in at the right level and hands the quests in afterwards. Leave out a dungeon by right-clicking its step, or all of them with Skip dungeons.",
-          settings = "guide" },
+          settings = "dungeons" },
         { "Steadier zone changes",
           "Walking into a zone no longer moves the guide to a part of it well above your level." },
         { "Quieter card drops",

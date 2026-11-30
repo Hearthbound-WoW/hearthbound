@@ -285,15 +285,18 @@ local settingsSelected
 
 -- the categories, in the order they're listed, under their menu headings
 local CATEGORY_LIST = {
-    { key = "panel", label = "Panel", group = "General" },
-    { key = "layout", label = "Look & layout", group = "General" },
-    { key = "order", label = "Panel order", group = "General" },
-    { key = "extras", label = "Pop-ups & extras", group = "General" },
+    { key = "panel", label = "Levelling panel", group = "General" },
+    { key = "sections", label = "Panel sections", group = "General" },
+    { key = "order", label = "Section order", group = "General" },
+    { key = "layout", label = "Look & minimap", group = "General" },
     { key = "guide", label = "Levelling guide", group = "Levelling" },
     { key = "quests", label = "Questing", group = "Levelling" },
     { key = "xp", label = "XP & gold", group = "Levelling" },
     { key = "vendors", label = "Vendors & bags", group = "Levelling" },
-    { key = "cards", label = "Enemy cards", group = "Levelling" },
+    { key = "plates", label = "Enemy nameplates", group = "Combat & dungeons" },
+    { key = "dungeons", label = "Dungeons", group = "Combat & dungeons" },
+    { key = "cards", label = "Enemy cards", group = "Extras" },
+    { key = "extras", label = "Pop-ups & chat", group = "Extras" },
     { key = "profiles", label = "Profiles & help", group = "Account" },
 }
 
@@ -352,10 +355,37 @@ local function BuildSettingsPage(page)
         searchable[#searchable + 1] = { widget = widget, text = text, y = -col.y, cat = buildingCat }
     end
 
-    -- Panel: what the levelling panel shows
+    -- Levelling panel: showing it, its size, and where it sits
     local col = In("panel")
-    col:Header("Panel sections")
+    col:Header("Levelling panel")
     col:Check("Show leveling panel", "xp", "The whole panel: XP bar, XP per hour, time to level and more.")
+    col:Check("Quick buttons", "quickButtons",
+        "Buttons along the bottom of the panel to open Quests, Dungeons, Stats, Journey, Alts, Cards and Settings, and to toggle the targets window, the guide and compact mode.")
+    col:Check("Compact panel", "compactPanel",
+        "A slimmer panel: the XP bar, XP per hour and time to level, plus the most useful line from each section.")
+    col:Check("Mini panel", "miniPanel",
+        "The smallest panel: one slim row with your level, the XP bar and how far through it you are (hover the bar for the numbers). The button in the panel's corner switches between full, compact and mini, as does /hb panel.")
+    col:Check("Hide panel in combat", "combatHide",
+        "Gets the panel out of the way during fights (the Cooldown Manager covers combat). It comes back when combat ends.")
+    col:Check("Fade instead of hiding", "combatFade", "Keep the panel faintly visible in combat rather than hiding it.")
+    col:Slider("Panel scale", "xpScale", nil, 0.5, 1.8, 0.05, "%.2f")
+    col:Slider("Panel opacity", "panelOpacity", "How see-through the panel's background is.", 0.3, 1, 0.05, "%.2f")
+    col:Slider("Panel max height", "panelMaxHeight",
+        "Past this height the panel's sections scroll (mouse wheel over them).", 250, 1200, 10, "%d")
+    col:Slider("Lines per section", "sectionMaxLines",
+        "Longer sections (Left behind, Travel...) show this many lines and a \"+N more\" line to open the rest. 0: no limit.", 0, 20, 1, "%d")
+    lockButton = col:ButtonPair("Unlock position", function()
+        ns.SetUnlocked(not ns.unlocked)
+        RefreshWidgets()
+    end, "Reset position", function()
+        ns.ResetPositions()
+        ns.Print("Frame position reset.")
+    end)
+    Find(col, lockButton, "unlock lock reset position move panel")
+
+    -- Panel sections: what the levelling panel shows
+    col = In("sections")
+    col:Header("Panel sections")
     col:Check("Trainer reminder", "showTrainer",
         "Lists skills waiting at your class trainer. Open the trainer once so it knows exactly what you've learned.")
     col:Check("Road to 60", "showRoad", "Forecast of the play time to your next milestone levels, from your pace.")
@@ -411,10 +441,6 @@ local function BuildSettingsPage(page)
     col:Check("Step numbers", "guideStepNumbers", "Each step's number in the route, on the right.")
     col:Header("What to leave out")
     col:Check("Skip group (elite) quests", "guideSkipGroup", "Leaves out quests marked Group - elite quests outside dungeons.")
-    col:Check("Dungeon run window", "dungeonRun",
-        "In a dungeon: a small window with the run's time, the XP from your kills and the gold you've made, and the dungeon's bosses as portraits, crossed off as they die (rares you meet get a row too). Leaving prints the run's summary. /hb run brings it back after closing it.")
-    col:Check("Skip dungeons", "guideSkipDungeons",
-        "Leaves dungeon runs out of the guide. Otherwise it picks up a dungeon's quests on the way, sends you in at the right level and hands them in after. Each dungeon can also be left out on its own page in the Dungeons tab, or by right-clicking its step.")
     local unskip = col:Button("Stop skipping right-clicked quests", function() if ns.GuideCommand then ns.GuideCommand("unskip") end end)
     Find(col, unskip, "guide unskip skip list always skip right-click")
     col:Header("Adapting to you")
@@ -531,6 +557,27 @@ local function BuildSettingsPage(page)
 
     -- Look & layout
     col = In("layout")
+    col:Header("Colours")
+    local function ThemeLabel()
+        for _, t in ipairs(ns.THEMES) do if t.key == ns.db.theme then return "Theme: " .. t.label end end
+        return "Theme: Hearthbound"
+    end
+    local themeButton = col:ButtonPair(ThemeLabel(), function(self)
+        local index = 1
+        for i, t in ipairs(ns.THEMES) do if t.key == ns.db.theme then index = i end end
+        ns.db.theme = ns.THEMES[index % #ns.THEMES + 1].key
+        self.text:SetText(ThemeLabel())
+        ns.Print("Theme saved - press |cffc79c6eReload UI|r to see it.")
+    end, "Reload UI", function() ReloadUI() end)
+    Find(col, themeButton, "theme colour colours reload")
+    col:Check("Modern font", "modernFont",
+        "Hearthbound's windows in a clean modern font. Off: the game's own font. Press Reload UI to see a change.")
+    col:Header("Minimap")
+    col:Check("Minimap button", "showMinimap", "Left-click for settings, right-click for quests, hover for a summary.")
+    col:Check("Minimap XP ring", "minimapRing", "A ring of dots around the minimap button that fills with your XP.")
+
+    -- Enemy nameplates
+    col = In("plates")
     col:Header("Enemy nameplates")
     col:Check("Nameplates in Hearthbound's style", "hbPlates",
         "Nameplates drawn in the addon's look: the level and name above a flat health bar on a dark panel with a crisp border, health %, the threat bar and the cast bar under it, your debuffs above, the raid marker beside it - and your target in gold, with the others dimmed. Off: the game's own nameplates, with just the threat bar under them.")
@@ -547,57 +594,25 @@ local function BuildSettingsPage(page)
     col:Check("Threat % in a group", "threatPlatesText", "Your threat %, left of the bar in its colour - in a group or with a pet out (solo it's always you).")
     col:Check("My debuffs above nameplates", "threatPlatesDebuffs",
         "With the game's own nameplates (Hearthbound's style off): your own debuffs in a row above the name, instead of the game's. (Hearthbound's style always shows yours.)")
-    col:Header("The panel")
-    col:Check("Quick buttons", "quickButtons",
-        "Buttons along the bottom of the panel to open Quests, Dungeons, Stats, Journey, Alts, Cards and Settings, and to toggle the targets window, the guide and compact mode.")
-    col:Check("Compact panel", "compactPanel",
-        "A slimmer panel: the XP bar, XP per hour and time to level, plus the most useful line from each section.")
-    col:Check("Mini panel", "miniPanel",
-        "The smallest panel: one slim row with your level, the XP bar and how far through it you are (hover the bar for the numbers). The button in the panel's corner switches between full, compact and mini, as does /hb panel.")
-    col:Check("Hide panel in combat", "combatHide",
-        "Gets the panel out of the way during fights (the Cooldown Manager covers combat). It comes back when combat ends.")
-    col:Check("Fade instead of hiding", "combatFade", "Keep the panel faintly visible in combat rather than hiding it.")
-    col:Slider("Panel scale", "xpScale", nil, 0.5, 1.8, 0.05, "%.2f")
-    col:Slider("Panel opacity", "panelOpacity", "How see-through the panel's background is.", 0.3, 1, 0.05, "%.2f")
-    col:Slider("Panel max height", "panelMaxHeight",
-        "Past this height the panel's sections scroll (mouse wheel over them).", 250, 1200, 10, "%d")
-    col:Slider("Lines per section", "sectionMaxLines",
-        "Longer sections (Left behind, Travel...) show this many lines and a \"+N more\" line to open the rest. 0: no limit.", 0, 20, 1, "%d")
-    lockButton = col:ButtonPair("Unlock position", function()
-        ns.SetUnlocked(not ns.unlocked)
-        RefreshWidgets()
-    end, "Reset position", function()
-        ns.ResetPositions()
-        ns.Print("Frame position reset.")
-    end)
-    Find(col, lockButton, "unlock lock reset position move panel")
-    col:Header("Colours")
-    local function ThemeLabel()
-        for _, t in ipairs(ns.THEMES) do if t.key == ns.db.theme then return "Theme: " .. t.label end end
-        return "Theme: Hearthbound"
-    end
-    local themeButton = col:ButtonPair(ThemeLabel(), function(self)
-        local index = 1
-        for i, t in ipairs(ns.THEMES) do if t.key == ns.db.theme then index = i end end
-        ns.db.theme = ns.THEMES[index % #ns.THEMES + 1].key
-        self.text:SetText(ThemeLabel())
-        ns.Print("Theme saved - press |cffc79c6eReload UI|r to see it.")
-    end, "Reload UI", function() ReloadUI() end)
-    Find(col, themeButton, "theme colour colours reload")
-    col:Check("Modern font", "modernFont",
-        "Hearthbound's windows in a clean modern font. Off: the game's own font. Press Reload UI to see a change.")
-    col:Check("Minimap XP ring", "minimapRing", "A ring of dots around the minimap button that fills with your XP.")
 
-    -- Pop-ups & extras
+    -- Dungeons: the run window, and dungeons in the levelling guide
+    col = In("dungeons")
+    col:Header("Dungeon run window")
+    col:Check("Show the dungeon run window", "dungeonRun",
+        "In a dungeon: a small window with the run's time, the XP from your kills and the gold you've made, and the dungeon's bosses as portraits, crossed off as they die (rares you meet get a row too) - click one to target it. Leaving prints the run's summary. Off: no window and no summary, in any dungeon. (Closing the window only hides it for that run; /hb run brings it back.)")
+    col:Header("Dungeons in the levelling guide")
+    col:Check("Skip dungeons", "guideSkipDungeons",
+        "Leaves dungeon runs out of the guide. Otherwise it picks up a dungeon's quests on the way, sends you in at the right level and hands them in after. Each dungeon can also be left out on its own page in the Dungeons tab, or by right-clicking its step.")
+
+    -- Pop-ups & chat
     col = In("extras")
-    col:Header("Pop-ups & extras")
+    col:Header("Pop-ups & chat")
     col:Check("Milestone pop-ups", "toasts", "A banner and sound for level 10s, mount time, quest and kill counts and achievements.")
     col:Check("Post achievements to party chat", "achParty",
         "While you're in a group, each achievement and milestone you unlock goes to party chat, e.g. \"[Hearthbound] Achievement: Hands off! (+10) - Blessing of Protection on Grok. No hitting things for them.\"")
     col:Check("Post achievements to guild chat", "announceGuild",
         "Each achievement and milestone you unlock goes to guild chat when you're in a guild, e.g. \"[Hearthbound] Level 30! 30 levels to go.\"")
     col:Check("Level-up screenshots", "screenshots", "Takes a screenshot each time you level up - a picture diary of your journey.")
-    col:Check("Minimap button", "showMinimap", "Left-click for settings, right-click for quests, hover for a summary.")
     col:Check("Welcome back window", "welcomeBack", "On login: time away, rested XP gained, your last session and your alts.")
     col:Check("What's new after an update", "whatsNew",
         "The first time you log in after updating Hearthbound, a window shows what's new, with a link to any new settings. /hb new shows it again.")
@@ -605,7 +620,7 @@ local function BuildSettingsPage(page)
 
     -- Panel order
     col = In("order")
-    col:Header("Panel order")
+    col:Header("Section order")
     col:OrderList()
 
     -- Profiles & help
