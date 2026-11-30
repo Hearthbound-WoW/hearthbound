@@ -10,6 +10,13 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.4", items = {
+        { "Faces on the dungeon run portraits",
+          "Boss portraits show the boss's face instead of a skull: the game's own model when it has one, otherwise the boss itself once you've seen it - remembered for next time, on every character. /hb run faces says where each one comes from.",
+          settings = "dungeons" },
+        { "Rare bosses marked",
+          "Bosses that are rare spawns sit in a row of their own, \"not always there\", with the rares you meet. They don't count against you in the run's summary until you kill one." },
+    } },
     { version = "0.14.3", items = {
         { "Quieter when you move on",
           "The pop-up and chat list of quests you walk away from is now off. Want it back? Turn on Warn me about quests I leave behind.",

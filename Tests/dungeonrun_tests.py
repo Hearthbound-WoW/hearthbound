@@ -56,10 +56,24 @@ fire("ADDON_LOADED", "Hearthbound")
 fire("PLAYER_LOGIN")
 fire("PLAYER_ENTERING_WORLD")
 G.MOCK.RunTimers()
-# the boss list the journal gives (made up), and where the rares are
+# the boss list the journal gives (made up; Kresh a rare spawn, by QuestieDB's rank), the
+# Adventure Guide's look for one of them, and where the rares are
+L.execute("""
+EJ_GetEncounterInfoByIndex = function(i, instance)
+    if instance == 240 and i == 1 then return "Lady Anacondra", "", 475 end
+end
+EJ_GetCreatureInfo = function(j, encounter)
+    if encounter == 475 and j == 1 then return 1, "Lady Anacondra", "", 4060, "ej-anacondra" end
+end
+SetPortraitTexture = function(tex, unit) tex._portraitOf = unit end
+""")
 L.eval("""function(ns)
-    ns.DungeonBosses = function(key) return { "Lady Anacondra", "Lord Cobrahn", "Mutanus the Devourer" } end
-    ns.QuestieIdsByName = function(kind, name) if name == "Lord Cobrahn" then return { 3669 } end end
+    ns.DungeonBosses = function(key) return { "Lady Anacondra", "Lord Cobrahn", "Mutanus the Devourer", "Kresh" } end
+    ns.QuestieIdsByName = function(kind, name)
+        if name == "Lord Cobrahn" then return { 3669 } end
+        if name == "Kresh" then return { 3653 } end
+    end
+    ns.QuestieGet = function(kind, id, field) if field == "rank" then return id == 3653 and 2 or 1 end end
     W.rares = {}
     ns.RaresNearby = function() return W.rares end
 end""")(ns)
@@ -72,7 +86,7 @@ G.MOCK.RunTimers()
 win = G.HearthboundDungeonRun
 run = ns.DungeonRunState()
 check("going into a dungeon opens the run window", win is not None and win._shown, win and win._shown)
-check("...on that dungeon, with its bosses", run.name == "Wailing Caverns" and len(run.bosses) == 3, (run.name, len(run.bosses)))
+check("...on that dungeon, with its bosses", run.name == "Wailing Caverns" and len(run.bosses) == 4, (run.name, len(run.bosses)))
 check("...its name at the top", "Wailing Caverns" in str(win.title._text), win.title._text)
 
 # a few minutes in: kills, gold
@@ -85,11 +99,51 @@ check("the gold you've made", "12" in str(win.gold._text) and "99" in str(win.go
 
 # portraits
 ps = [c for c in win._children.values() if c.entry is not None and c._shown]
-check("a portrait for each boss", len(ps) == 3, len(ps))
-cob = next((p for p in ps if p.entry.name == "Lord Cobrahn"), None)
-check("...the boss's own model (its NPC from QuestieDB)", cob is not None and cob.model._shown, cob and cob.shownId)
+check("a portrait for each boss", len(ps) == 4, len(ps))
+kresh = next((p for p in ps if p.entry.name == "Kresh"), None)
+check("a boss that's a rare spawn: in the rares' row, as it isn't always there",
+      kresh is not None and kresh.rare and win.rareLabel._shown and "not always there" in str(win.rareLabel._text))
+check("...the others in the bosses' row", all(not p.rare for p in ps if p.entry.name != "Kresh"))
 ana = next((p for p in ps if p.entry.name == "Lady Anacondra"), None)
-check("...a boss with no model to hand: an icon instead", ana is not None and ana.icon._shown and not ana.model._shown)
+check("a boss in the Adventure Guide: its model from the guide", ana is not None and ana.display == 4060, ana and ana.display)
+check("...and the guide's picture of it while that loads", ana.icon._shown and ana.icon._texture == "ej-anacondra"
+      and ana.model._alpha == 0, (ana.icon._texture, ana.model._alpha))
+cob = next((p for p in ps if p.entry.name == "Lord Cobrahn"), None)
+check("one that isn't: its own model, as its NPC from QuestieDB", cob is not None and cob.npc == 3669, cob and cob.npc)
+check("...a skull while the game doesn't have it to hand", cob.icon._shown and "Skull" in str(cob.icon._texture)
+      and cob.model._alpha == 0)
+L.eval("""function(p)
+    p.model._sets = 0
+    p.model.SetCreature = function(self, id) self._sets = self._sets + 1 end
+end""")(cob.model._parent)
+G.MOCK.time = G.MOCK.time + 6
+ns.RefreshDungeonRun()
+check("...and asks the game again every few seconds", cob.model._sets == 1, cob.model._sets)
+L.eval("function(m) m.GetDisplayInfo = function() return 555 end end")(cob.model)
+cob.model._scripts.OnModelLoaded(cob.model)
+check("...its model in: shown instead of the skull", cob.face == "model" and cob.model._alpha == 1 and not cob.icon._shown,
+      (cob.face, cob.model._alpha))
+check("...and remembered, for next time", ns.db.bossLooks["lord cobrahn"] == 555)
+G.MOCK.time = G.MOCK.time + 6
+ns.RefreshDungeonRun()
+check("...and not asked for again", cob.model._sets == 1 and cob.face == "model", cob.model._sets)
+mut = next(p for p in ps if p.entry.name == "Mutanus the Devourer")
+check("one with nothing to go on: a skull", mut.icon._shown and "Skull" in str(mut.icon._texture))
+L.execute("""
+W.units = { nameplate1 = { name = "Mutanus the Devourer", dead = false, hostile = true } }
+UnitName = function(u) local x = W.units[u] return x and x.name end
+UnitIsDead = function(u) local x = W.units[u] if x then return x.dead end end
+UnitCanAttack = function(_, u) local x = W.units[u] return x and x.hostile or false end
+""")
+fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("...until you see it: its portrait, and its model from the creature itself",
+      mut.icon._portraitOf == "nameplate1" and mut.source == "seen now", (mut.icon._portraitOf, mut.source))
+L.execute("W.units = {}")
+before = len(G.MOCK.printed)
+L.eval("function(ns) SlashCmdList.HEARTHBOUND('run faces') end")(ns)
+said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
+check("/hb run faces says where each face comes from", any("Lady Anacondra" in m and "Adventure Guide" in m for m in said)
+      and any("Kresh (rare)" in m for m in said), said)
 check("...none crossed off yet", not any(p.cross._shown for p in ps))
 macro = str(cob.GetAttribute(cob, "macrotext1"))
 check("clicking a portrait targets that boss when it's near, and marks it with a skull",
@@ -117,9 +171,9 @@ fire("ENCOUNTER_END", 1, "Lady Anacondra", 1, 5, 1)
 check("a boss the game says is down: crossed off", ana.cross._shown, ana.cross._shown)
 L.eval("function(ns) ns.RecordKillType('Lord Cobrahn') end")(ns)
 check("...or one whose kill gave XP", cob.cross._shown)
-check("...the others not", not next(p for p in ps if p.entry.name == "Mutanus the Devourer").cross._shown)
+check("...the others not", not mut.cross._shown)
 fire("BOSS_KILL", 1, "Verdan the Everliving")
-check("a boss the list didn't have joins it, crossed off", len(run.bosses) == 4 and run.bosses[4].killedAt is not None,
+check("a boss the list didn't have joins it, crossed off", len(run.bosses) == 5 and run.bosses[5].killedAt is not None,
       len(run.bosses))
 
 # a rare met inside
@@ -137,7 +191,8 @@ L.execute("W.inside = false W.now = W.now + 10")
 fire("ZONE_CHANGED_NEW_AREA")
 G.MOCK.RunTimers()
 said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
-check("leaving prints the run's summary", any("Wailing Caverns" in m and "1,200" in m and "bosses 3/4" in m for m in said), said)
+check("leaving prints the run's summary (a rare spawn not counted against you)",
+      any("Wailing Caverns" in m and "1,200" in m and "bosses 3/4" in m and "1 rare" in m for m in said), said)
 check("...and the window goes", not win._shown)
 L.execute("W.inside = true W.now = W.now + 300")
 fire("PLAYER_ENTERING_WORLD")
