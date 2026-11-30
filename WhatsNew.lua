@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.0", items = {
+        { "A window for each dungeon run",
+          "Go into a dungeon and a small window shows how long the run has taken, the XP from your kills and the gold you've made, with the dungeon's bosses as portraits, crossed off as they die - and a row for any rares you meet. Click a portrait to target that boss and mark it with a skull. Leaving prints the run's summary; a reset starts a fresh run. /hb run brings it back after closing it.",
+          settings = "guide" },
+    } },
     { version = "0.13.4", items = {
         { "Your unit frames left alone",
           "The optional health % on your own player, target and focus frames is gone: the health number and % belong on the nameplates, and that's where they stay." },
