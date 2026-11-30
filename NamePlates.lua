@@ -16,6 +16,10 @@ local ADDON_NAME, ns = ...
 --   stacking (a setting): when a lot of mobs are pulled their plates stack, a small
 --     gap apart, instead of piling up - click one to target it (the game's own stacking)
 -- With it off, the game's plates stay, with just the threat bar under them.
+-- "Leave nameplates to the game or another addon" (a setting; switched on once by itself
+-- when another nameplate addon is loaded): Hearthbound doesn't touch nameplates at all -
+-- no style, no threat bar, no stacking or size changes, and the game's settings back.
+-- Enemy players: their class colour (a setting), in a fight too - threat is for mobs.
 -- Your unit frames are never touched (the game's red threat glow on them can be hidden).
 -- /hb plates test - your target's plate shows each threat colour in turn
 -- /hb plates debug - what the addon finds on your target's plate
@@ -57,7 +61,8 @@ local DIM = 0.7              -- other plates, while you have a target
 local preview = {}           -- unit -> status, while /hb plates test runs
 
 local function On(key) return ns.db and ns.db[key] ~= false end
-local function Styled() return On("hbPlates") end
+local function Off() return ns.db and ns.db.platesOff == true end -- (another addon, or the game, has them)
+local function Styled() return On("hbPlates") and not Off() end
 
 -- Some clients hide figures from addons ("secret" values: an enemy's health, say).
 -- They can go straight into a bar or a text, but any sum or comparison on them
@@ -205,6 +210,7 @@ end
 local function Threat(unit)
     if preview[unit] then return preview[unit], ({ [0] = 35, [1] = 92, [2] = 100, [3] = 100 })[preview[unit]] end
     if Safe(UnitCanAttack, "player", unit) ~= true or Safe(UnitIsDead, unit) == true then return nil end
+    if Safe(UnitIsPlayer, unit) == true then return nil end -- (a player has no threat list: PvP keeps its class colour)
     local status, pct
     if UnitDetailedThreatSituation then
         local _, s, scaled = Safe(UnitDetailedThreatSituation, "player", unit)
@@ -446,11 +452,15 @@ local function Names(d, unit)
     end
 end
 
-local function HealthColour(unit)
-    if Safe(UnitIsPlayer, unit) == true then
+local function HealthColour(unit, plate)
+    if Safe(UnitIsPlayer, unit) == true and ns.db.plateClassColours ~= false then
         local _, class = Safe(UnitClass, unit)
         local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         if c then return c.r, c.g, c.b end
+        -- the class hidden from addons (a battleground, say): the colour the game's own bar has
+        -- (class-coloured: see ClassColours), passed on as it is
+        local gb = plate and HealthBar(plate)
+        if gb and gb.GetStatusBarColor then return gb:GetStatusBarColor() end
     end
     if Safe(UnitIsTapDenied, unit) == true then return unpack(REACTION.tapped) end
     local r = Safe(UnitReaction, unit, "player")
@@ -542,9 +552,10 @@ local function Health(d, unit, instant)
 end
 
 local function Colour(d, unit)
-    local ok, r, g, b = pcall(HealthColour, unit)
-    if not ok or Secret(r) then r, g, b = unpack(Safe(UnitCanAttack, "player", unit) == true and REACTION.hostile or REACTION.friendly) end
-    d.hp:SetStatusBarColor(r, g, b)
+    local ok, r, g, b = pcall(HealthColour, unit, d.plate)
+    -- (a hidden colour can still go straight into the bar)
+    if ok and r ~= nil and pcall(d.hp.SetStatusBarColor, d.hp, r, g, b) then return end
+    d.hp:SetStatusBarColor(unpack(Safe(UnitCanAttack, "player", unit) == true and REACTION.hostile or REACTION.friendly))
 end
 
 local function Cast(d, unit)
@@ -830,7 +841,7 @@ local function TheirDebuffs(plate, shown)
 end
 
 local function GameDebuffs(plate, unit)
-    local mine = ns.db and ns.db.threatPlatesDebuffs == true
+    local mine = ns.db and ns.db.threatPlatesDebuffs == true and not Off()
     TheirDebuffs(plate, not mine)
     local list = (mine and Safe(UnitCanAttack, "player", unit) == true) and MyDebuffs(unit) or {}
     local row = plate.hbDebuffs
@@ -869,7 +880,7 @@ local function Update(unit, what)
     local plate = PlateFor(unit)
     if not plate then return end
     local status, pct
-    if On("threatPlates") then
+    if On("threatPlates") and not Off() then
         local ok, s1, p1 = pcall(Threat, unit)
         if ok then status, pct = s1, p1 end
     end
@@ -1054,6 +1065,26 @@ local function SetCV(name, value)
     if SetCVar then return pcall(SetCVar, name, value) end
 end
 
+-- The game's own nameplates coloured by class for players (its setting), while Hearthbound
+-- has nameplates and class colours are on: the colour the game's bar has is what Hearthbound
+-- copies when a player's class is hidden from addons. What you had comes back otherwise.
+local CLASS_CV = "ShowClassColorInNameplate"
+local function ClassColours()
+    local want = not Off() and ns.db.plateClassColours ~= false
+    local was = ns.db.plateClassWas
+    if want then
+        if was == nil then
+            local now = GetCV(CLASS_CV)
+            if now == nil then return end -- (a client without it)
+            ns.db.plateClassWas = now
+        end
+        SetCV(CLASS_CV, "1")
+    elseif was ~= nil then
+        SetCV(CLASS_CV, was)
+        ns.db.plateClassWas = nil
+    end
+end
+
 -- how big the game's own plates on screen really are (nil when none are showing)
 local function GamePlateSize()
     for plate in pairs(unitOf) do
@@ -1110,7 +1141,7 @@ local function ApplyStacking()
     if InCombatLockdown and InCombatLockdown() then stackPending = true return end
     stackPending = false
     local was = ns.db.plateStackWas
-    if ns.db.plateStacking then
+    if ns.db.plateStacking and not Off() then
         if not was then
             was = { motion = GetCV("nameplateMotion"), overlap = GetCV("nameplateOverlapV"),
                     overlapH = GetCV("nameplateOverlapH") }
@@ -1161,6 +1192,7 @@ local function ApplyStacking()
         ns.db.plateStackWas = nil
     end
     PlateSize()
+    ClassColours()
 end
 
 -- once a second: the game's plates a different size from what the spacing was worked out
@@ -1315,7 +1347,32 @@ function ns.ThreatPlatesTest()
     end)
 end
 
+-- Another nameplate addon loaded: Hearthbound leaves nameplates to it (once, by itself -
+-- the setting can be switched back on). nil when there's none.
+local OTHER_PLATES = { "Plater", "Kui_Nameplates", "TidyPlates_ThreatPlates", "TidyPlates", "NeatPlates", "Platynator" }
+local function OtherPlates()
+    local loaded = (C_AddOns and C_AddOns.IsAddOnLoaded) or IsAddOnLoaded
+    if loaded then
+        for _, name in ipairs(OTHER_PLATES) do
+            if Safe(loaded, name) == true then return name end
+        end
+    end
+    local elv = rawget(_G, "ElvUI")
+    local E = type(elv) == "table" and elv[1]
+    local np = type(E) == "table" and type(E.private) == "table" and E.private.nameplates
+    if type(np) == "table" and np.enable then return "ElvUI" end
+end
+ns.OtherNameplateAddon = OtherPlates -- (and for the tests)
+
 table.insert(ns.inits, function()
+    ns.On("PLAYER_LOGIN", function()
+        local other = OtherPlates()
+        if other and not ns.db.platesOffNoted then
+            ns.db.platesOffNoted, ns.db.platesOff = other, true
+            ns.Print(format("%s looks after your nameplates, so Hearthbound leaves them alone (Settings > Enemy nameplates to change that).", other))
+            if ns.RefreshAll then C_Timer.After(1, ns.RefreshAll) end
+        end
+    end)
     -- once: the game's own debuffs back on its plates (ours show on Hearthbound plates)
     if not ns.db.threatPlatesV3 then
         ns.db.threatPlatesV3 = true
