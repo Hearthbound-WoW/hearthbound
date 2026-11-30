@@ -10,6 +10,14 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.2", items = {
+        { "Class colours in PvP",
+          "Enemy players' nameplates show their class colour - in a fight too, as threat colours are only for mobs. Class colours for enemy players switches it off.",
+          settings = "plates" },
+        { "Your nameplates, your choice",
+          "Leave nameplates to the game or another addon: Hearthbound stops touching nameplates altogether, and the game's own settings come back. If you use a nameplate addon like Plater, Hearthbound steps aside by itself.",
+          settings = "plates" },
+    } },
     { version = "0.14.1", items = {
         { "Settings grouped by feature",
           "Settings now go by what they're for: the levelling panel and its sections, the guide and questing, nameplates and dungeons, cards and pop-ups. The dungeon run window has its switch on the new Dungeons page. Everything you'd set stays as it was.",
