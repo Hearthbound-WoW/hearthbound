@@ -418,6 +418,66 @@ check("/hb plates stack says whether stacking's on, the sizes and the client's s
       any("stacking on" in m and "apart" in m for m in said) and any("done" in m for m in said)
       and any("the game's plates:" in m for m in said)
       and any("nameplateStackingTypes switches on" in m and "Enemy=1" in m for m in said), said)
+# PvP: an enemy player's plate in their class colour - in a fight too (threat is for mobs)
+L.execute("""
+MOCK.Plate('nameplate7')
+RAID_CLASS_COLORS = RAID_CLASS_COLORS or {}
+RAID_CLASS_COLORS.MAGE = { r = 0.25, g = 0.78, b = 0.92 }
+local wasPlayer, wasClass = UnitIsPlayer, UnitClass
+W_PVP = { class = "MAGE" }
+UnitIsPlayer = function(u) if u == "nameplate7" then return true end return wasPlayer and wasPlayer(u) end
+UnitClass = function(u) if u == "nameplate7" then return "Mage", W_PVP.class end if wasClass then return wasClass(u) end end
+MOCK.threat.nameplate7 = { true, 3, 100 }
+UnitAffectingCombat = function() return true end
+""")
+fire("NAME_PLATE_UNIT_ADDED", "nameplate7")
+p7 = G.MOCK.plates["nameplate7"]
+d7 = p7.hb
+check("PvP: an enemy player's bar is their class colour", d7 is not None and rgb(d7.hp._color) == (0.25, 0.78, 0.92),
+      d7 and rgb(d7.hp._color))
+check("...in a fight too: no threat for a player (no threat bar, no threat colour)", not d7.threat._shown)
+# their class hidden from addons (a battleground): the colour the game's own bar has
+L.execute("W_PVP.class = 'SECRET' MOCK.plates.nameplate7.UnitFrame.healthBar:SetStatusBarColor(0.67, 0.83, 0.45)")
+fire("NAME_PLATE_UNIT_ADDED", "nameplate7")
+check("...their class hidden from addons: the game's own bar's (class) colour", rgb(d7.hp._color) == (0.67, 0.83, 0.45),
+      rgb(d7.hp._color))
+check("...and the game's own plates are set to class colours for that", G.CV.ShowClassColorInNameplate == "1" or
+      G.CV.ShowClassColorInNameplate is None, G.CV.ShowClassColorInNameplate)
+ns.db.plateClassColours = False
+fire("NAME_PLATE_UNIT_ADDED", "nameplate7")
+check("class colours off: the usual enemy red", rgb(d7.hp._color)[0] > 0.6 and rgb(d7.hp._color)[2] < 0.4, rgb(d7.hp._color))
+ns.db.plateClassColours = True
+
+# leave nameplates to the game or another addon: Hearthbound doesn't touch them at all
+L.execute("CV.ShowClassColorInNameplate = '0' ")
+ns.db.plateClassWas = None
+ns.RefreshAll()
+check("(class colours: the game's setting on while Hearthbound has the plates)", G.CV.ShowClassColorInNameplate == "1")
+ns.db.platesOff = True
+ns.RefreshAll()
+check("left to the game: no Hearthbound plate, the game's own art back", not d1._shown and p1.UnitFrame._alpha == 1,
+      (d1._shown, p1.UnitFrame._alpha))
+check("...no threat bar under the game's plates", not (p1.hbThreat and p1.hbThreat._shown))
+check("...and the game's stacking and class colour settings back as they were",
+      G.CV.nameplateStackingTypes == "\001" and G.CV.ShowClassColorInNameplate == "0",
+      (G.CV.nameplateStackingTypes, G.CV.ShowClassColorInNameplate))
+ns.db.platesOff = False
+ns.RefreshAll()
+check("switched back: Hearthbound's plates again", d1._shown and p1.UnitFrame._alpha == 0)
+# another nameplate addon loaded: left to it, once, by itself
+L.execute("C_AddOns = C_AddOns or {} C_AddOns.IsAddOnLoaded = function(n) return n == 'Plater' end")
+check("another nameplate addon is spotted", ns.OtherNameplateAddon() == "Plater")
+ns.db.platesOffNoted = None
+before = len(G.MOCK.printed)
+fire("PLAYER_LOGIN")
+said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
+check("...nameplates left to it, and it says so", ns.db.platesOff is True and any("Plater" in m for m in said), said)
+ns.db.platesOff = False
+fire("PLAYER_LOGIN")
+check("...only once: switched back, it stays yours", ns.db.platesOff is False)
+L.execute("C_AddOns.IsAddOnLoaded = function() return false end")
+ns.RefreshAll()
+
 errs = [str(e)[:200] for e in list(G.MOCK.errors.values())]
 check("no errors", not errs, errs[:3])
 

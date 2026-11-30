@@ -579,10 +579,14 @@ local function BuildSettingsPage(page)
     -- Enemy nameplates
     col = In("plates")
     col:Header("Enemy nameplates")
+    col:Check("Leave nameplates to the game or another addon", "platesOff",
+        "Hearthbound doesn't touch nameplates at all: no style, no threat bar, no stacking or size changes, and the game's own nameplate settings come back. For the game's plain nameplates, or another nameplate addon (switched on by itself once when one like Plater or Kui is loaded). The settings below then do nothing.")
     col:Check("Nameplates in Hearthbound's style", "hbPlates",
         "Nameplates drawn in the addon's look: the level and name above a flat health bar on a dark panel with a crisp border, health %, the threat bar and the cast bar under it, your debuffs above, the raid marker beside it - and your target in gold, with the others dimmed. Off: the game's own nameplates, with just the threat bar under them.")
     col:Check("Threat bar under enemy nameplates", "threatPlates",
         "In combat, a thin bar under each enemy's nameplate, filled to your threat: red - you have aggro, yellow - you're losing it (or about to pull it off someone), green - it's on someone else. The plate itself isn't changed. Needs the game's enemy nameplates on (V). Try it: target an enemy and type /hb plates test.")
+    col:Check("Class colours for enemy players", "plateClassColours",
+        "In PvP, an enemy player's health bar is their class colour - in a fight too (threat colours are for mobs). Off: the usual red for enemies.")
     col:Check("Health bar in the threat colour", "threatHealth",
         "In a fight, the enemy's health bar turns the threat bar's colour too: red - you have aggro, yellow - you're losing it, green - it's on someone else. (Hearthbound's nameplates only.)")
     col:Check("Stack nameplates when you pull a lot", "plateStacking",

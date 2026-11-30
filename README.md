@@ -98,6 +98,8 @@ tools into one window, and keeps a record of each character's journey to 60.
   and stacking (on by default) so a pull's plates sit one above another a small gap apart,
   each one easy to click and target
 - Each nameplate's health on its bar: the number on the left, the % on the right
+- Enemy players in their class colour in PvP; or leave nameplates to the game or another
+  nameplate addon (Hearthbound steps aside by itself when one like Plater is loaded)
 - Rares near you at the top of the quest targets window, ready to target and mark
 - Minimap button, welcome-back summary on login, first-time setup wizard
 - A "What's new" window once after each update, with links to new settings (`/hb new`)
