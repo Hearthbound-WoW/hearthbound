@@ -80,6 +80,14 @@ check("existing settings with nameplate stacking off: switched on once", ns.db.p
 L, ns, errors = boot("{ plateStacking = false, plateStackOnApplied = true }")
 check("...and off again if you turn it off after that", ns.db.plateStacking is False)
 
+# the "don't leave yet" alert: off by default now, and switched off once for settings that had it on
+L, ns, errors = boot(None)
+check("new settings: no alert for quests you leave behind", ns.db.leaveTownAlert is False)
+L, ns, errors = boot("{ leaveTownAlert = true }")
+check("existing settings with it on: switched off once", ns.db.leaveTownAlert is False)
+L, ns, errors = boot("{ leaveTownAlert = true, leaveAlertOffApplied = true }")
+check("...and on again if you turn it on after that", ns.db.leaveTownAlert is True)
+
 # switched back on: it stays on next time
 L, ns, errors = boot("{ cards = true, cardPopups = true, cardsQuietApplied = true }")
 check("one you switch back on stays on", ns.db.cardPopups is True)

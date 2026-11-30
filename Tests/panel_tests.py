@@ -91,7 +91,7 @@ end""")(ns)
 check("the panel has no Left behind section by default", left[0] == "", left[0])
 check("...and the quests are still remembered for /hb left", left[2] == 1)
 check("turned on in Settings, it comes back", "Camping 101" in left[1], left[1])
-check("the don't-leave-yet alert stays on", left[3] is True)
+check("the don't-leave-yet alert is off by default (a setting turns it on)", left[3] is False)
 
 # spacing: the panel's sections stand apart; other windows' lines are as they were
 results = L.eval("""function(ns)

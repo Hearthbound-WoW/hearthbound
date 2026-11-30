@@ -49,7 +49,7 @@ ns.defaults = {
     rewardAutoPick = false,
     talentReminder = true,
     weaponSkillTips = true,
-    leaveTownAlert = true,
+    leaveTownAlert = false, -- the "don't leave yet" alert for quests you walk away from (Travel.lua): opt in
     showLeftBehind = false, -- the Left behind section in the panel (the alert and /hb left don't need it)
     showTravel = true,
     mobXPTips = true,
@@ -374,6 +374,11 @@ ns.On("ADDON_LOADED", function(_, name)
     if not HearthboundDB.plateStackOnApplied then
         HearthboundDB.plateStacking = true
         HearthboundDB.plateStackOnApplied = true
+    end
+    -- the "don't leave yet" alert used to be on by default: switch it off once for existing settings
+    if not HearthboundDB.leaveAlertOffApplied then
+        HearthboundDB.leaveTownAlert = false
+        HearthboundDB.leaveAlertOffApplied = true
     end
     HearthboundCharDB = HearthboundCharDB or {}
     HearthboundCharDB.owner = Owner() -- lets the backup find this character's data
