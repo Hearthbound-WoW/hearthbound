@@ -503,8 +503,8 @@ local function BuildSettingsPage(page)
         "A rare or rare elite enemy near you - one the game shows on your minimap, or whose nameplate, target or mouseover says it's rare - goes to the top of the quest targets window, quest or not. Click it to target it (and mark it, with raid markers on). Rares on your side, and faction leaders, are left out.")
     col:Check("Raid markers on quest targets", "targetSkull",
         "Clicking a mob in the quest targets window also marks it: skull for the first row, then cross, square, moon, triangle and diamond.")
-    col:Check("Don't leave yet alert", "leaveTownAlert",
-        "Warns when you walk away from quests you could pick up or hand in. /hb left lists them.")
+    col:Check("Warn me about quests I leave behind", "leaveTownAlert",
+        "Off by default. On: when you walk away from a place with quests you could still pick up or hand in, a pop-up and a chat line say what you left behind. /hb left lists them.")
     col:Header("Tooltips and chat")
     col:Check("Quest mob tooltips", "mobQuestTips",
         "Hover a mob to see which of your quests want it: kills (3/10) and the quest items it drops.")
