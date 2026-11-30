@@ -91,6 +91,26 @@ check("...the boss's own model (its NPC from QuestieDB)", cob is not None and co
 ana = next((p for p in ps if p.entry.name == "Lady Anacondra"), None)
 check("...a boss with no model to hand: an icon instead", ana is not None and ana.icon._shown and not ana.model._shown)
 check("...none crossed off yet", not any(p.cross._shown for p in ps))
+macro = str(cob.GetAttribute(cob, "macrotext1"))
+check("clicking a portrait targets that boss when it's near, and marks it with a skull",
+      "/targetexact Lord Cobrahn" in macro and "/tm [exists,harm,nodead] 8" in macro and macro.startswith("/cleartarget"), macro)
+
+# in a fight: the click buttons stay put, but a kill still crosses its portrait off
+L.execute("InCombatLockdown = function() return W.combat == true end W.combat = true")
+fire("ENCOUNTER_END", 1, "Mutanus the Devourer", 1, 5, 1)
+mut = next(p for p in ps if p.entry.name == "Mutanus the Devourer")
+check("in a fight: a boss down is still crossed off", mut.cross._shown)
+L.execute("W.rares = { { name = 'Mad Magglish', id = 3655 } }")
+L.eval("function() for _, fn in ipairs(MOCK.tickers) do pcall(fn) end end")()
+ns.RefreshDungeonRun()
+shown = [c for c in win._children.values() if c.entry is not None and c._shown]
+check("...a rare met in a fight waits to be laid out", not any(c.entry.name == "Mad Magglish" for c in shown))
+L.execute("W.combat = false")
+fire("PLAYER_REGEN_ENABLED")
+shown = [c for c in win._children.values() if c.entry is not None and c._shown]
+check("...and is, once the fight's over", any(c.entry.name == "Mad Magglish" for c in shown))
+L.execute("W.rares = {}")
+L.eval("function(ns) local r = ns.DungeonRunState() for i = #r.rares, 1, -1 do table.remove(r.rares, i) end r.bosses[3].killedAt = nil ns.RefreshDungeonRun() end")(ns)
 
 # kills
 fire("ENCOUNTER_END", 1, "Lady Anacondra", 1, 5, 1)
@@ -133,7 +153,11 @@ G.MOCK.RunTimers()
 check("back an hour later: a new run", ns.DungeonRunState().xp == 0, ns.DungeonRunState().xp)
 
 # closing it, /hb run, and the setting
+L.execute("W.combat = true")
 L.eval("function(ns) local run = ns.DungeonRunState() run.hidden = true ns.RefreshDungeonRun() end")(ns)
+check("closed in a fight: it waits for the fight to end", win._shown)
+L.execute("W.combat = false")
+fire("PLAYER_REGEN_ENABLED")
 check("closed: hidden for the run", not win._shown)
 L.eval("function(ns) SlashCmdList.HEARTHBOUND('run') end")(ns)
 check("/hb run brings it back", win._shown)

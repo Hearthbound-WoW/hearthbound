@@ -6,6 +6,11 @@ local ADDON_NAME, ns = ...
 -- across inside get a row of their own. Leaving prints the run's summary; coming
 -- back to the same dungeon carries on with the same run (a /reload too).
 --
+-- Click a portrait to target that boss (or rare) when it's near enough, and mark it with a
+-- skull - the portrait's own macro, as in the quest targets window (addons may not target
+-- or mark by themselves). Those click buttons can't change in a fight: the portraits stay
+-- put then (their crosses still update), and anything new is laid out once it's over.
+--
 -- Bosses: the dungeon journal's list (in kill order); killed from the game's boss
 -- events, or the XP for killing one (matched by name). XP: the kill XP the XP
 -- tracker counts (ns.AddXPSource). Gold: your money now, against when the run began.
@@ -24,8 +29,12 @@ local CROSS = "Interface\\RaidFrame\\ReadyCheck-NotReady"
 local SKULL = "Interface\\Icons\\INV_Misc_Bone_ElfSkull_01"
 local CIRCLE = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 
+local SKULL_MARK = 8
 local frame
 local portraits = {}
+local held = false -- a fight held the layout back: lay it out when it's over
+
+local function Combat() return InCombatLockdown and InCombatLockdown() or false end
 
 local function On() return ns.db and ns.db.dungeonRun ~= false end
 
@@ -134,13 +143,19 @@ local function Stat(parent, label, x)
     return v
 end
 
--- a round portrait: the creature's own 3D face in a ring, crossed off once it's down
+-- a round portrait: the creature's own 3D face in a ring, crossed off once it's down.
+-- Clicking it runs its macro: target that creature, and mark it with a skull
 local function Portrait(i)
     local p = portraits[i]
     if p then return p end
-    p = CreateFrame("Frame", nil, frame)
+    p = CreateFrame("Button", nil, frame, "SecureActionButtonTemplate")
     p:SetSize(SIZE, SIZE)
-    p:EnableMouse(true)
+    p:RegisterForClicks("AnyUp", "AnyDown")
+    p:SetAttribute("type1", "macro")
+    local hl = p:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture(MEDIA .. "Ring")
+    hl:SetVertexColor(1, 1, 1, 0.5)
     p.back = p:CreateTexture(nil, "BACKGROUND")
     p.back:SetAllPoints()
     p.back:SetTexture(MEDIA .. "Ring")
@@ -174,7 +189,7 @@ local function Portrait(i)
     p.cross:SetSize(SIZE * 0.6, SIZE * 0.6)
     p.cross:SetPoint("CENTER")
     p.cross:SetTexture(CROSS)
-    p:SetScript("OnEnter", function(self)
+    p:HookScript("OnEnter", function(self)
         local e = self.entry
         if not e then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -183,10 +198,11 @@ local function Portrait(i)
             GameTooltip:AddLine("Killed " .. Clock(e.killedAt) .. " into the run", 0.45, 0.85, 0.45)
         else
             GameTooltip:AddLine(self.rare and "Rare - not killed yet" or "Not killed yet", 0.8, 0.8, 0.8)
+            GameTooltip:AddLine("Click: target it (when it's near enough) and mark it with a skull.", 0.6, 0.6, 0.6, true)
         end
         GameTooltip:Show()
     end)
-    p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    p:HookScript("OnLeave", function() GameTooltip:Hide() end)
     portraits[i] = p
     return p
 end
@@ -199,7 +215,19 @@ local function NpcId(e)
     return e.npc
 end
 
-local function Show(p, e, rare)
+-- its click: target it by name, then the skull on it (only on a living enemy; clear first,
+-- so a miss doesn't mark whatever you had targeted). Out of combat only (a secure button)
+local function Macro(p, e)
+    local macro = "/cleartarget\n/targetexact " .. e.name
+    if ns.db.targetSkull ~= false then macro = macro .. "\n/tm [exists,harm,nodead] " .. SKULL_MARK end
+    if p.macro ~= macro then
+        p:SetAttribute("macrotext1", macro)
+        p.macro = macro
+    end
+end
+
+-- how it looks: its face, and crossed off once it's down (any time, a fight too)
+local function Paint(p, e, rare)
     p.entry, p.rare = e, rare
     local id = NpcId(e)
     if p.shownId ~= (id or e.name) then
@@ -235,6 +263,11 @@ local function Show(p, e, rare)
     p.icon:SetDesaturated(down)
     p.icon:SetAlpha(down and 0.5 or 1)
     p.cross:SetShown(down)
+end
+
+local function Show(p, e, rare)
+    Paint(p, e, rare)
+    Macro(p, e)
     p:Show()
 end
 
@@ -246,7 +279,7 @@ local function Build()
     frame:SetMovable(true)
     frame:EnableMouse(true)
     frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStart", function(self) if not Combat() then self:StartMoving() end end)
     frame:SetScript("OnDragStop", function(self)
         self:StopMovingOrSizing()
         local p, _, rp, x, y = self:GetPoint()
@@ -263,6 +296,10 @@ local function Build()
     local close = ns.CreateButton(frame, "x", 18, 18, function()
         local run = Run()
         if run then run.hidden = true end
+        if Combat() then
+            held = true
+            return ns.Print("Dungeon run: it closes when the fight's over.")
+        end
         frame:Hide()
         ns.Print("Dungeon run hidden - |cffc79c6e/hb run|r brings it back.")
     end)
@@ -290,8 +327,11 @@ end
 
 function ns.RefreshDungeonRun()
     local run = Run()
+    local combat = Combat()
     if not (frame and run and run.enteredAt and On() and not run.hidden) then
-        if frame then frame:Hide() end
+        if frame and frame:IsShown() then
+            if combat then held = true else frame:Hide() end
+        end
         return
     end
     frame.title:SetText(ns.InlineIcon("Interface\\Icons\\INV_Misc_Key_14", 14) .. run.name)
@@ -299,6 +339,15 @@ function ns.RefreshDungeonRun()
     frame.xp:SetText(ns.Comma and ns.Comma(run.xp or 0) or tostring(run.xp or 0))
     local money = (Safe(GetMoney) or 0) - (run.money or 0)
     frame.gold:SetText(ns.Money and ns.Money(math.max(0, money)) or tostring(money))
+    if combat then
+        -- the click buttons can't move, come or go in a fight: just what they show
+        for _, p in ipairs(portraits) do
+            if p:IsShown() and p.entry then Paint(p, p.entry, p.rare) end
+        end
+        held = true
+        return
+    end
+    held = false
     -- the bosses, five to a row, then the rares under their own label
     local i, y = 0, -72
     local function Lay(list, rare)
@@ -390,6 +439,7 @@ table.insert(ns.inits, function()
         if success == 1 or success == true then Killed(name, true) end
     end)
     ns.On("BOSS_KILL", function(_, _, name) Killed(name, true) end)
+    ns.On("PLAYER_REGEN_ENABLED", function() if held then ns.RefreshDungeonRun() end end)
     ns.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(0.5, Where) end)
     ns.On("ZONE_CHANGED_NEW_AREA", function() C_Timer.After(0.5, Where) end)
     C_Timer.NewTicker(2, SpotRares)
