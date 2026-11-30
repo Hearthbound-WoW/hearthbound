@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.3", items = {
+        { "Quieter when you move on",
+          "The pop-up and chat list of quests you walk away from is now off. Want it back? Turn on Warn me about quests I leave behind.",
+          settings = "quests" },
+    } },
     { version = "0.14.2", items = {
         { "Class colours in PvP",
           "Enemy players' nameplates show their class colour - in a fight too, as threat colours are only for mobs. Class colours for enemy players switches it off.",
