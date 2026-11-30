@@ -63,7 +63,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Quest pins on the world map and minimap, mob tooltips showing quest progress,
   a quest targets window, and "(Completed)" tags on chat quest links
 - Quest item keep/sell tooltips and a vendor helper that sells greys
-- "Don't leave yet" alert when you walk away from quests you could finish
+- An optional "don't leave yet" alert when you walk away from quests you could finish (off by default)
 - Completed quest history and a Secrets view of hidden quests, toys, pets and
   collections
 
