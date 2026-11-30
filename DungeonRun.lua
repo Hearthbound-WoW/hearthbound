@@ -14,6 +14,8 @@ local ADDON_NAME, ns = ...
 -- Bosses: the dungeon journal's list (in kill order); killed from the game's boss
 -- events, or the XP for killing one (matched by name). XP: the kill XP the XP
 -- tracker counts (ns.AddXPSource). Gold: your money now, against when the run began.
+-- A reset starts a new run: the game's "has been reset" message, or a boss you'd killed
+-- seen alive again (your target, the mouse, a nameplate).
 --
 --   ns.DungeonRunState()   the run as it stands (also for the tests)
 --   /hb run                show it again (after closing it) / /hb run new: start again
@@ -104,7 +106,8 @@ end
 local function Enter(name)
     local run = Run()
     -- the same dungeon, and you're still in it (a /reload) or were only out a short while
-    local carry = run and Same(run.name, name) and (run.enteredAt or (run.leftAt and time() - run.leftAt < CARRY_ON))
+    local carry = run and Same(run.name, name) and not run.reset
+        and (run.enteredAt or (run.leftAt and time() - run.leftAt < CARRY_ON))
     if not carry then run = NewRun(name) end
     run.enteredAt = run.enteredAt or time()
     run.leftAt = nil
@@ -130,6 +133,19 @@ local function Leave()
 end
 
 function ns.DungeonRunState() return Run() end
+
+-- a boss you'd killed, seen alive: the dungeon's been reset - a new run, from now
+local function SeenAlive(unit)
+    local run = Run()
+    if not (run and run.enteredAt) then return end
+    local name = Safe(UnitName, unit)
+    if type(name) ~= "string" or Safe(UnitIsDead, unit) ~= false or Safe(UnitCanAttack, "player", unit) ~= true then return end
+    local b = Boss(run, name)
+    if not (b and b.killedAt) then return end
+    NewRun(run.name).enteredAt = time()
+    ns.Print("Dungeon run: " .. name .. " is alive again - the dungeon was reset, so this is a new run.")
+    if ns.RefreshDungeonRun then ns.RefreshDungeonRun() end
+end
 
 ---------------------------------------------------------------------------
 -- The window
@@ -440,6 +456,19 @@ table.insert(ns.inits, function()
     end)
     ns.On("BOSS_KILL", function(_, _, name) Killed(name, true) end)
     ns.On("PLAYER_REGEN_ENABLED", function() if held then ns.RefreshDungeonRun() end end)
+    -- a reset: the game says so ("Wailing Caverns has been reset."), and the next time in is a new run
+    local said = rawget(_G, "INSTANCE_RESET_SUCCESS") or "%s has been reset."
+    local pattern = "^" .. said:gsub("([%(%)%.%[%]%*%+%-%?%^%$])", "%%%1"):gsub("%%s", "(.+)") .. "$"
+    ns.On("CHAT_MSG_SYSTEM", function(_, msg)
+        if type(msg) ~= "string" or ns.IsSecret(msg) then return end
+        local name = msg:match(pattern)
+        local run = Run()
+        if name and run and Same(run.name, name) then run.reset = true end
+    end)
+    -- ...or a boss you'd killed turns up alive
+    ns.On("PLAYER_TARGET_CHANGED", function() SeenAlive("target") end)
+    ns.On("UPDATE_MOUSEOVER_UNIT", function() SeenAlive("mouseover") end)
+    ns.On("NAME_PLATE_UNIT_ADDED", function(_, unit) SeenAlive(unit) end)
     ns.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(0.5, Where) end)
     ns.On("ZONE_CHANGED_NEW_AREA", function() C_Timer.After(0.5, Where) end)
     C_Timer.NewTicker(2, SpotRares)
