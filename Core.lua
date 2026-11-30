@@ -504,8 +504,12 @@ SlashCmdList.HEARTHBOUND = function(input)
         else
             ns.CyclePanelSize()
         end
-    elseif cmd == "run" or cmd == "run new" then
-        if ns.DungeonRunCommand then ns.DungeonRunCommand(cmd:sub(5)) end
+    elseif cmd == "run" or cmd == "run new" or cmd == "run faces" then
+        if ns.DungeonRunCommand then
+            ns.DungeonRunCommand(cmd:sub(5))
+        else
+            ns.Print("The dungeon run window didn't load (DungeonRun.lua) - a /reload may help.")
+        end
     elseif cmd == "pickup" or cmd:sub(1, 7) == "pickup " then
         ns.DungeonPickupCommand(cmd:sub(8))
     elseif cmd == "nearby" then
@@ -558,7 +562,7 @@ SlashCmdList.HEARTHBOUND = function(input)
         ns.Print("/hb mem - this addon's memory and whether it's really growing")
         ns.Print("/hb panel [full | compact | mini | hide | show] - the levelling panel's size (no word: the next size)")
         ns.Print("/hb targets - show or hide the quest targets window")
-        ns.Print("/hb run [new] - the dungeon run window: show it again, or start the run over")
+        ns.Print("/hb run [new|faces] - the dungeon run window: show it again, start the run over, or where its faces come from")
         ns.Print("/hb pickup [dungeon] - a guide to a dungeon's quests and what comes first, beside your route")
         ns.Print("/hb targets debug - list what the quest targets window can see")
         ns.Print("/hb nearby - check why the Nearby quest list is empty (target a quest giver first)")

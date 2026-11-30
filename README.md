@@ -74,7 +74,8 @@ tools into one window, and keeps a record of each character's journey to 60.
 - For a quest that needs others first, the whole chain before it: each quest in
   order with its giver and zone, the ones you've done ticked and where to start
 - A run window in each dungeon: the time, the XP from your kills and the gold you've made,
-  and the bosses as portraits, crossed off as they die (`/hb run`)
+  and the bosses as portraits, crossed off as they die; rare-spawn bosses and rares you
+  meet sit in a row of their own, as they aren't always there (`/hb run`)
 - Dungeon pick-ups: a guide of its own, beside the levelling guide, that collects a
   dungeon's quests and everything they need first, nearest stop first, then takes
   you to the entrance - without moving your place in the route (`/hb pickup`)
@@ -131,7 +132,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 | `/hb cards` | Enemy card collection |
 | `/hb targets` | Quest targets window |
 | `/hb pickup [dungeon]` | Dungeon pick-up guide |
-| `/hb run [new]` | The dungeon run window: show it again, or start the run over |
+| `/hb run [new / faces]` | The dungeon run window: show it again, start the run over, or say where each portrait's face comes from |
 | `/hb panel [full / compact / mini / hide / show]` | The levelling panel's size, or hide it |
 | `/hb goal <level>` | Set a session goal |
 | `/hb left` / `left <n>` / `left clear` | Quests you walked away from |
@@ -180,4 +181,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.14.3
+0.14.4

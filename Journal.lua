@@ -1261,6 +1261,37 @@ function ns.DungeonBosses(key)
     return names
 end
 
+-- the Adventure Guide's look for a dungeon's bosses, by lower-case name (the encounter's
+-- and each of its creatures'): { display = creature display ID for a 3D model, icon = its
+-- 2D portrait }. Nil when this client's guide doesn't have the dungeon (or not these bosses)
+do
+local bossArt = {}
+function ns.DungeonBossArt(key)
+    if bossArt[key] ~= nil then return bossArt[key] or nil end
+    local id = JOURNAL_IDS[key]
+    local art = {}
+    if id and EJ_GetEncounterInfoByIndex and EJ_GetCreatureInfo then
+        pcall(function()
+            for i = 1, 40 do
+                local name, _, encounterID = EJ_GetEncounterInfoByIndex(i, id)
+                if type(name) ~= "string" or not encounterID then break end
+                for j = 1, 10 do
+                    local _, creature, _, display, icon = EJ_GetCreatureInfo(j, encounterID)
+                    if type(creature) ~= "string" then break end
+                    local look = { display = Valid(display), icon = Valid(icon) }
+                    if look.display or look.icon then
+                        if j == 1 and not art[name:lower()] then art[name:lower()] = look end
+                        art[creature:lower()] = art[creature:lower()] or look
+                    end
+                end
+            end
+        end)
+    end
+    bossArt[key] = next(art) and art or false
+    return bossArt[key] or nil
+end
+end
+
 local function ItemCount(loot)
     local n = 0
     for _, g in ipairs(loot or {}) do n = n + #g.items end
