@@ -152,6 +152,36 @@ fire("PLAYER_ENTERING_WORLD")
 G.MOCK.RunTimers()
 check("back an hour later: a new run", ns.DungeonRunState().xp == 0, ns.DungeonRunState().xp)
 
+# a reset: the game's message, then back in soon - a new run, its bosses not killed
+L.eval("function(ns) ns.AddXPSource('kill', 50) end")(ns)
+fire("ENCOUNTER_END", 1, "Lady Anacondra", 1, 5, 1)
+L.execute("W.inside = false W.now = W.now + 20")
+fire("ZONE_CHANGED_NEW_AREA")
+G.MOCK.RunTimers()
+fire("CHAT_MSG_SYSTEM", "Wailing Caverns has been reset.")
+L.execute("W.inside = true W.now = W.now + 60")
+fire("PLAYER_ENTERING_WORLD")
+G.MOCK.RunTimers()
+run = ns.DungeonRunState()
+check("reset, then back in soon: a new run, no boss killed", run.xp == 0 and not any(b.killedAt for b in run.bosses.values()),
+      (run.xp, [b.name for b in run.bosses.values() if b.killedAt]))
+check("...and not crossed off on the window", not any(c.cross._shown for c in win._children.values() if c.entry is not None and c._shown))
+# a reset the message didn't tell us about: a boss you'd killed, alive again
+fire("ENCOUNTER_END", 1, "Lady Anacondra", 1, 5, 1)
+L.execute("""
+W.units = { target = { name = "Lady Anacondra", dead = false, hostile = true } }
+UnitName = function(u) local x = W.units[u] return x and x.name end
+UnitIsDead = function(u) local x = W.units[u] if x then return x.dead end end
+UnitCanAttack = function(_, u) local x = W.units[u] return x and x.hostile or false end
+""")
+before = len(G.MOCK.printed)
+fire("PLAYER_TARGET_CHANGED")
+run = ns.DungeonRunState()
+said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
+check("a boss you'd killed, seen alive: the dungeon was reset - a new run", not any(b.killedAt for b in run.bosses.values())
+      and any("alive again" in m for m in said), said)
+L.execute("W.units = {}")
+
 # closing it, /hb run, and the setting
 L.execute("W.combat = true")
 L.eval("function(ns) local run = ns.DungeonRunState() run.hidden = true ns.RefreshDungeonRun() end")(ns)
