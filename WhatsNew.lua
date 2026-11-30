@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.1", items = {
+        { "Settings grouped by feature",
+          "Settings now go by what they're for: the levelling panel and its sections, the guide and questing, nameplates and dungeons, cards and pop-ups. The dungeon run window has its switch on the new Dungeons page. Everything you'd set stays as it was.",
+          settings = "dungeons" },
+    } },
     { version = "0.14.0", items = {
         { "A window for each dungeon run",
           "Go into a dungeon and a small window shows how long the run has taken, the XP from your kills and the gold you've made, with the dungeon's bosses as portraits, crossed off as they die - and a row for any rares you meet. Click a portrait to target that boss and mark it with a skull. Leaving prints the run's summary; a reset starts a fresh run. /hb run brings it back after closing it.",
