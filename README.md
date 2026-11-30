@@ -73,6 +73,8 @@ tools into one window, and keeps a record of each character's journey to 60.
   picture for each dungeon
 - For a quest that needs others first, the whole chain before it: each quest in
   order with its giver and zone, the ones you've done ticked and where to start
+- A run window in each dungeon: the time, the XP from your kills and the gold you've made,
+  and the bosses as portraits, crossed off as they die (`/hb run`)
 - Dungeon pick-ups: a guide of its own, beside the levelling guide, that collects a
   dungeon's quests and everything they need first, nearest stop first, then takes
   you to the entrance - without moving your place in the route (`/hb pickup`)
@@ -127,6 +129,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 | `/hb cards` | Enemy card collection |
 | `/hb targets` | Quest targets window |
 | `/hb pickup [dungeon]` | Dungeon pick-up guide |
+| `/hb run [new]` | The dungeon run window: show it again, or start the run over |
 | `/hb panel [full / compact / mini / hide / show]` | The levelling panel's size, or hide it |
 | `/hb goal <level>` | Set a session goal |
 | `/hb left` / `left <n>` / `left clear` | Quests you walked away from |

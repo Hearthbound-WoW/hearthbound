@@ -36,6 +36,7 @@ ns.defaults = {
     panelOpacity = 0.92,
     questXPPreview = true,
     blizzQuestXP = true, -- the same gold on the game's own XP bar
+    dungeonRun = true, -- the dungeon run window: time, mobs XP, gold and the bosses crossed off (DungeonRun.lua)
     cards = true,      -- collect a card for every different enemy you defeat (quietly: see below)
     cardPopups = false, -- show each new card as it's collected
     cardChat = false,      -- a "New card" line in chat for each new card
@@ -496,6 +497,8 @@ SlashCmdList.HEARTHBOUND = function(input)
         else
             ns.CyclePanelSize()
         end
+    elseif cmd == "run" or cmd == "run new" then
+        if ns.DungeonRunCommand then ns.DungeonRunCommand(cmd:sub(5)) end
     elseif cmd == "pickup" or cmd:sub(1, 7) == "pickup " then
         ns.DungeonPickupCommand(cmd:sub(8))
     elseif cmd == "nearby" then
@@ -548,6 +551,7 @@ SlashCmdList.HEARTHBOUND = function(input)
         ns.Print("/hb mem - this addon's memory and whether it's really growing")
         ns.Print("/hb panel [full | compact | mini | hide | show] - the levelling panel's size (no word: the next size)")
         ns.Print("/hb targets - show or hide the quest targets window")
+        ns.Print("/hb run [new] - the dungeon run window: show it again, or start the run over")
         ns.Print("/hb pickup [dungeon] - a guide to a dungeon's quests and what comes first, beside your route")
         ns.Print("/hb targets debug - list what the quest targets window can see")
         ns.Print("/hb nearby - check why the Nearby quest list is empty (target a quest giver first)")

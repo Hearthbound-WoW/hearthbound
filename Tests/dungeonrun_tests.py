@@ -1,0 +1,148 @@
+# The dungeon run window (DungeonRun.lua), in the fake WoW (wowmock.lua) with the whole
+# addon loaded: going into a dungeon opens it with the run's time, the XP from your kills
+# and the gold you've made, and the dungeon's bosses as portraits, crossed off as they die
+# (from the game's boss events, or the XP for the kill); rares met inside get a row; leaving
+# prints the summary; coming back soon carries on; the setting turns it off.
+# Run: python Tests/dungeonrun_tests.py
+import os
+import sys
+from lupa import LuaRuntime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ADDON = os.path.join(HERE, "..")
+FILES = [l.strip() for l in open(os.path.join(ADDON, "Hearthbound.toc"), encoding="utf-8") if l.strip() and not l.startswith("#")]
+fails = []
+
+
+def check(name, cond, info=""):
+    print(("PASS " if cond else "FAIL ") + name + ("" if cond else "   " + str(info)))
+    if not cond:
+        fails.append(name)
+
+
+L = LuaRuntime(unpack_returned_tuples=True)
+L.execute(open(os.path.join(HERE, "wowmock.lua"), encoding="utf-8").read())
+L.execute("""
+W = { inside = false, money = 10000, now = 100000 }
+IsInInstance = function() return W.inside, W.inside and "party" or "none" end
+GetInstanceInfo = function() if W.inside then return "Wailing Caverns", "party" end return "Kalimdor", "none" end
+GetMoney = function() return W.money end
+time = function() return W.now end
+""")
+G = L.globals()
+ns = L.table()
+load = L.eval("""function(src, name, ns)
+    local fn, err = load(src, "@" .. name)
+    if not fn then return false, err end
+    local ok, e = pcall(fn, "Hearthbound", ns)
+    return ok, tostring(e)
+end""")
+errors = []
+for f in FILES:
+    ok, err = load(open(os.path.join(ADDON, f), encoding="utf-8").read(), f, ns)
+    if not ok:
+        errors.append(f"{f}: {err}")
+check("the addon loads", not errors, errors)
+fire = L.eval("""function(event, ...)
+    local args = { ... }
+    for _, f in ipairs(MOCK.frames) do
+        local fn = rawget(f, "_scripts") and f._scripts.OnEvent
+        local ev = rawget(f, "_events")
+        if type(ev) ~= "table" then ev = nil end
+        if fn and (not ev or ev[event]) then pcall(fn, f, event, table.unpack(args)) end
+    end
+end""")
+fire("ADDON_LOADED", "Hearthbound")
+fire("PLAYER_LOGIN")
+fire("PLAYER_ENTERING_WORLD")
+G.MOCK.RunTimers()
+# the boss list the journal gives (made up), and where the rares are
+L.eval("""function(ns)
+    ns.DungeonBosses = function(key) return { "Lady Anacondra", "Lord Cobrahn", "Mutanus the Devourer" } end
+    ns.QuestieIdsByName = function(kind, name) if name == "Lord Cobrahn" then return { 3669 } end end
+    W.rares = {}
+    ns.RaresNearby = function() return W.rares end
+end""")(ns)
+check("outside a dungeon: no run window", G.HearthboundDungeonRun is None or not G.HearthboundDungeonRun._shown)
+
+# in
+L.execute("W.inside = true")
+fire("PLAYER_ENTERING_WORLD")
+G.MOCK.RunTimers()
+win = G.HearthboundDungeonRun
+run = ns.DungeonRunState()
+check("going into a dungeon opens the run window", win is not None and win._shown, win and win._shown)
+check("...on that dungeon, with its bosses", run.name == "Wailing Caverns" and len(run.bosses) == 3, (run.name, len(run.bosses)))
+check("...its name at the top", "Wailing Caverns" in str(win.title._text), win.title._text)
+
+# a few minutes in: kills, gold
+L.execute("W.now = W.now + 125 W.money = W.money + 1299")
+L.eval("function(ns) ns.AddXPSource('kill', 300) ns.AddXPSource('kill', 900) ns.AddXPSource('quest', 5000) end")(ns)
+ns.RefreshDungeonRun()
+check("the time in the dungeon", str(win.time._text) == "2:05", win.time._text)
+check("the XP from your kills (not quests)", str(win.xp._text) == "1,200", win.xp._text)
+check("the gold you've made", "12" in str(win.gold._text) and "99" in str(win.gold._text), win.gold._text)
+
+# portraits
+ps = [c for c in win._children.values() if c.entry is not None and c._shown]
+check("a portrait for each boss", len(ps) == 3, len(ps))
+cob = next((p for p in ps if p.entry.name == "Lord Cobrahn"), None)
+check("...the boss's own model (its NPC from QuestieDB)", cob is not None and cob.model._shown, cob and cob.shownId)
+ana = next((p for p in ps if p.entry.name == "Lady Anacondra"), None)
+check("...a boss with no model to hand: an icon instead", ana is not None and ana.icon._shown and not ana.model._shown)
+check("...none crossed off yet", not any(p.cross._shown for p in ps))
+
+# kills
+fire("ENCOUNTER_END", 1, "Lady Anacondra", 1, 5, 1)
+check("a boss the game says is down: crossed off", ana.cross._shown, ana.cross._shown)
+L.eval("function(ns) ns.RecordKillType('Lord Cobrahn') end")(ns)
+check("...or one whose kill gave XP", cob.cross._shown)
+check("...the others not", not next(p for p in ps if p.entry.name == "Mutanus the Devourer").cross._shown)
+fire("BOSS_KILL", 1, "Verdan the Everliving")
+check("a boss the list didn't have joins it, crossed off", len(run.bosses) == 4 and run.bosses[4].killedAt is not None,
+      len(run.bosses))
+
+# a rare met inside
+L.execute("W.rares = { { name = 'Deviate Faerie Dragon', id = 5912 } }")
+G.MOCK.RunTimers()
+L.eval("function() for _, fn in ipairs(MOCK.tickers) do pcall(fn) end end")()  # (the ticks: rares spotted)
+ns.RefreshDungeonRun()
+check("a rare met inside gets a row of its own", len(run.rares) == 1 and win.rareLabel._shown, len(run.rares))
+L.eval("function(ns) ns.RecordKillType('Deviate Faerie Dragon') end")(ns)
+check("...crossed off when it dies", run.rares[1].killedAt is not None)
+
+# out: the summary; back soon: the same run
+before = len(G.MOCK.printed)
+L.execute("W.inside = false W.now = W.now + 10")
+fire("ZONE_CHANGED_NEW_AREA")
+G.MOCK.RunTimers()
+said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
+check("leaving prints the run's summary", any("Wailing Caverns" in m and "1,200" in m and "bosses 3/4" in m for m in said), said)
+check("...and the window goes", not win._shown)
+L.execute("W.inside = true W.now = W.now + 300")
+fire("PLAYER_ENTERING_WORLD")
+G.MOCK.RunTimers()
+check("back in soon: the same run carries on (its time too)", ns.DungeonRunState().xp == 1200 and str(win.time._text).startswith("2:"),
+      (ns.DungeonRunState().xp, win.time._text))
+L.execute("W.inside = false")
+fire("ZONE_CHANGED_NEW_AREA")
+G.MOCK.RunTimers()
+L.execute("W.inside = true W.now = W.now + 3600")
+fire("PLAYER_ENTERING_WORLD")
+G.MOCK.RunTimers()
+check("back an hour later: a new run", ns.DungeonRunState().xp == 0, ns.DungeonRunState().xp)
+
+# closing it, /hb run, and the setting
+L.eval("function(ns) local run = ns.DungeonRunState() run.hidden = true ns.RefreshDungeonRun() end")(ns)
+check("closed: hidden for the run", not win._shown)
+L.eval("function(ns) SlashCmdList.HEARTHBOUND('run') end")(ns)
+check("/hb run brings it back", win._shown)
+ns.db.dungeonRun = False
+ns.RefreshAll()
+check("the setting off: no window", not win._shown)
+errs = [str(e)[:200] for e in list(G.MOCK.errors.values())]
+check("no errors", not errs, errs[:3])
+
+print()
+print("ALL PASS" if not fails else f"{len(fails)} FAILED: {fails}")
+sys.exit(1 if fails else 0)

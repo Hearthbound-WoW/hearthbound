@@ -1253,6 +1253,14 @@ local function BossList(d)
     return list
 end
 
+-- a dungeon's bosses in kill order, by name (for the dungeon run tracker)
+function ns.DungeonBosses(key)
+    local d = byKey[key]
+    local names = {}
+    for _, b in ipairs(d and BossList(d) or {}) do names[#names + 1] = b.name end
+    return names
+end
+
 local function ItemCount(loot)
     local n = 0
     for _, g in ipairs(loot or {}) do n = n + #g.items end
