@@ -38,7 +38,8 @@ local function OnZone()
     local run = ns.cdb.dungeonRun
     if key then
         -- the same run if you're coming back in (after a death or a zone-out)
-        if not (run and run.key == key and time() - (run.left or run.start) < RUN_FORGET_SECONDS) then
+        -- (a record that isn't this one's - no start - is replaced, not added up)
+        if not (run and run.start and run.key == key and time() - (run.left or run.start) < RUN_FORGET_SECONDS) then
             ns.cdb.dungeonRun = { key = key, start = time() }
         else
             run.left = nil

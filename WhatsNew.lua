@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.6", items = {
+        { "Boss pictures, for real this time",
+          "The dungeon run window and the dungeon timer were keeping their notes in the same place and tripping each other up - so the run window could miss you going in, keep an old run, and show no pictures. They're apart now, and a run from before picks up its bosses' pictures (with what you'd killed still crossed off).",
+          settings = "dungeons" },
+    } },
     { version = "0.14.5", items = {
         { "A face for every boss",
           "The dungeon run window shows a picture of each boss's face from the moment you go in - every classic dungeon's bosses, met or not. Scarlet Monastery, Blackrock Spire, Dire Maul and Stratholme show the wing you're in, and their bosses are crossed off properly now. (Forever's new dungeons: a boss's face once you've seen it.)",

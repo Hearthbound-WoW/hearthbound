@@ -354,6 +354,44 @@ check("...and its tally counts just those", "bosses 1/" + str(len(now)) in L.eva
       L.eval("function(ns) return ns.DungeonRunChatLine(ns.DungeonRunState()) end")(ns))
 L.execute("W.dungeon = nil")
 
+# a run begun before the bosses had their own names, carried on (a restart inside): tidied
+L.execute("W.dungeon = 'Blackrock Spire'")
+L.eval("""function(ns)
+    ns.cdb.runWindow = nil -- (an older version's run, saved where the dungeon timer keeps its own)
+    ns.cdb.dungeonRun = { name = "Blackrock Spire", key = "lbrs", started = W.now - 600, elapsed = 0, enteredAt = W.now - 600,
+        money = W.money, xp = 0, kills = 0, rares = {},
+        bosses = { { name = "Lower - Burning Felguard" }, { name = "Lower - Highlord Omokk", killedAt = 300 },
+                   { name = "Lower - Trash" }, { name = "Upper - General Drakkisath" } } }
+end""")(ns)
+ns.DungeonRunState()  # (logging in: the run window looks first, and moves it)
+fire("PLAYER_ENTERING_WORLD")
+G.MOCK.RunTimers()
+run = ns.DungeonRunState()
+names = [str(b.name) for b in run.bosses.values()]
+check("an older run's bosses get their own names (no \"Lower - \", no trash)", "Highlord Omokk" in names
+      and not any(" - " in n or n == "Trash" for n in names), names[:5])
+omokk = next(b for b in run.bosses.values() if b.name == "Highlord Omokk")
+check("...what you'd killed still crossed off", omokk.killedAt == 300, omokk.killedAt)
+ps = [c for c in win._children.values() if c.entry is not None and c._shown]
+om = next((c for c in ps if c.entry.name == "Highlord Omokk"), None)
+check("...and its bosses' pictures show", om is not None and om.face == "picture", om and om.face)
+check("...moved to the run window's own place, away from the dungeon timer's", ns.cdb.runWindow is not None
+      and (ns.cdb.dungeonRun is None or ns.cdb.dungeonRun.bosses is None))
+# the dungeon timer (Tracking.lua) and the run window side by side: neither trips the other up
+L.execute("W.inside = false")
+fire("ZONE_CHANGED_NEW_AREA")
+G.MOCK.RunTimers()
+L.execute("W.inside = true W.dungeon = 'Wailing Caverns' W.now = W.now + 7200")
+fire("PLAYER_ENTERING_WORLD")
+G.MOCK.RunTimers()
+check("going into another dungeon: the run window has a new run", ns.DungeonRunState().name == "Wailing Caverns"
+      and ns.DungeonRunState().bosses is not None, ns.DungeonRunState().name)
+check("...and the dungeon timer has its own", ns.cdb.dungeonRun is not None and ns.cdb.dungeonRun.key == "wc"
+      and ns.cdb.dungeonRun.bosses is None)
+reported = [str(e)[:200] for e in G.MOCK.errors.values() if "reported" in str(e)]
+check("...with no errors on the way", not reported, reported[:2])
+L.execute("W.dungeon = nil")
+
 # closing it, /hb run, and the setting
 L.execute("W.combat = true")
 L.eval("function(ns) local run = ns.DungeonRunState() run.hidden = true ns.RefreshDungeonRun() end")(ns)
