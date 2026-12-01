@@ -23,6 +23,9 @@ local ADDON_NAME, ns = ...
 -- creature's own - which the game only has once you've been near it, so the window keeps
 -- asking, takes it from the boss itself when you see it, and remembers it for next time.
 --
+-- "End run & post to party" stops the clock (and the XP and gold) where they are and posts
+-- the run's line to your party; going in again after that is a new run.
+--
 --   /hb run                show it again (after closing it) / /hb run new: start again
 --   /hb run faces          where each portrait's face comes from
 
@@ -60,8 +63,13 @@ local function Same(a, b) return type(a) == "string" and type(b) == "string" and
 
 local function Elapsed(run)
     local t = run.elapsed or 0
-    if run.enteredAt then t = t + math.max(0, time() - run.enteredAt) end
+    if run.enteredAt and not run.ended then t = t + math.max(0, time() - run.enteredAt) end
     return t
+end
+
+-- the gold made: your money now (or when the run ended) against when it began
+local function Made(run)
+    return (run.moneyEnd or Safe(GetMoney) or 0) - (run.money or 0)
 end
 
 local function Clock(seconds)
@@ -78,8 +86,10 @@ end
 local function NewRun(name)
     local key = ns.DungeonKeyForName and ns.DungeonKeyForName(name)
     local bosses = {}
-    for _, b in ipairs(key and ns.DungeonBosses and ns.DungeonBosses(key) or {}) do
-        bosses[#bosses + 1] = { name = b }
+    local names, wings = {}, {}
+    if key and ns.DungeonBosses then names, wings = ns.DungeonBosses(key) end
+    for i, b in ipairs(names or {}) do
+        bosses[#bosses + 1] = { name = b, wing = wings and wings[i] or nil }
     end
     ns.cdb.dungeonRun = { name = name, key = key, started = time(), elapsed = 0, money = Safe(GetMoney) or 0,
                           xp = 0, kills = 0, bosses = bosses, rares = {} }
@@ -89,6 +99,20 @@ end
 local function Boss(run, name)
     for _, b in ipairs(run.bosses) do
         if Same(b.name, name) then return b end
+    end
+end
+
+-- A dungeon with wings (Scarlet Monastery, Dire Maul, Blackrock Spire, Stratholme) shows the
+-- wing you're in, once it's clear which: a boss of it seen or killed. Until then, all of them
+local function InWing(run, b)
+    return not (run.wing and b.wing) or b.wing == run.wing or b.killedAt ~= nil
+end
+
+local function WingOf(run, name)
+    local b = Boss(run, name)
+    if b and b.wing and run.wing ~= b.wing then
+        run.wing = b.wing
+        return true
     end
 end
 
@@ -112,7 +136,8 @@ end
 -- a boss or rare down: crossed off (a boss the list didn't have joins it)
 local function Killed(name, isBoss)
     local run = Run()
-    if not (run and run.enteredAt) or type(name) ~= "string" or ns.IsSecret(name) then return end
+    if not (run and run.enteredAt) or run.ended or type(name) ~= "string" or ns.IsSecret(name) then return end
+    WingOf(run, name)
     local b = Boss(run, name)
     if not b and isBoss then
         b = { name = name }
@@ -128,20 +153,23 @@ end
 -- coming in: a new run, or the one you were on carries on
 local function Enter(name)
     local run = Run()
-    -- the same dungeon, and you're still in it (a /reload) or were only out a short while
+    -- the same dungeon, and you're still in it (a /reload: an ended run stays ended) or were
+    -- only out a short while (not after ending it: then it's a new run)
     local carry = run and Same(run.name, name) and not run.reset
-        and (run.enteredAt or (run.leftAt and time() - run.leftAt < CARRY_ON))
+        and (run.enteredAt or (not run.ended and run.leftAt and time() - run.leftAt < CARRY_ON))
     if not carry then run = NewRun(name) end
     run.enteredAt = run.enteredAt or time()
     run.leftAt = nil
     return run
 end
 
-local function Summary(run)
-    -- (a rare spawn isn't always there: it counts only once it's down)
+-- ", bosses 3/4, 1 rare" (a rare spawn isn't always there: it counts only once it's down)
+local function Tally(run)
     local down, total, rares = 0, 0, 0
     for _, b in ipairs(run.bosses) do
-        if RareSpawn(b) then
+        if not InWing(run, b) then
+            -- (another wing's)
+        elseif RareSpawn(b) then
             if b.killedAt then rares = rares + 1 end
         else
             total = total + 1
@@ -149,11 +177,34 @@ local function Summary(run)
         end
     end
     for _, r in ipairs(run.rares) do if r.killedAt then rares = rares + 1 end end
-    local money = (Safe(GetMoney) or 0) - (run.money or 0)
-    return format("%s: %s, %s XP from mobs, %s%s%s", run.name, Clock(Elapsed(run)), ns.Comma and ns.Comma(run.xp or 0) or (run.xp or 0),
-        ns.Money and ns.Money(money, true) or tostring(money),
-        total > 0 and format(", bosses %d/%d", down, total) or "",
-        rares > 0 and format(", %d rare%s", rares, rares == 1 and "" or "s") or "")
+    return (total > 0 and format(", bosses %d/%d", down, total) or "")
+        .. (rares > 0 and format(", %d rare%s", rares, rares == 1 and "" or "s") or "")
+end
+
+local function XpText(run) return ns.Comma and ns.Comma(run.xp or 0) or tostring(run.xp or 0) end
+
+local function Summary(run)
+    local money = Made(run)
+    return format("%s: %s, %s XP from mobs, %s%s", run.name, Clock(Elapsed(run)), XpText(run),
+        ns.Money and ns.Money(money, true) or tostring(money), Tally(run))
+end
+
+-- gold as chat takes it: no colours ("1g 23s 45c")
+local function PlainMoney(copper)
+    copper = math.floor(copper)
+    local sign = copper < 0 and "-" or ""
+    copper = math.abs(copper)
+    local g, s, c = math.floor(copper / 10000), math.floor(copper % 10000 / 100), copper % 100
+    if g > 0 then return format("%s%dg %ds %dc", sign, g, s, c) end
+    if s > 0 then return format("%s%ds %dc", sign, s, c) end
+    return format("%s%dc", sign, c)
+end
+
+-- the run's line for party chat
+function ns.DungeonRunChatLine(run)
+    local kills = run.kills or 0
+    return format("[Hearthbound] %s run: %s, %s XP from %d kill%s, %s gold%s", run.name, Clock(Elapsed(run)),
+        XpText(run), kills, kills == 1 and "" or "s", PlainMoney(Made(run)), Tally(run))
 end
 
 local function Leave()
@@ -162,15 +213,56 @@ local function Leave()
     run.elapsed = Elapsed(run)
     run.enteredAt = nil
     run.leftAt = time()
-    if On() then ns.Print("Dungeon run - " .. Summary(run)) end
+    if On() and not run.ended then ns.Print("Dungeon run - " .. Summary(run)) end
 end
 
 function ns.DungeonRunState() return Run() end
 
+-- the party's channel: your party, else a dungeon finder group (nil: on your own)
+local function PartyChannel()
+    if not IsInGroup then return nil end
+    if Safe(IsInGroup, LE_PARTY_CATEGORY_HOME) then return "PARTY" end
+    if LE_PARTY_CATEGORY_INSTANCE and Safe(IsInGroup, LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
+end
+
+-- the run's stats to your party (just to you on your own); in a fight, once it's over
+-- (addon chat is touchier in combat on this client)
+local postHeld = false
+local function Post(run)
+    local channel = PartyChannel()
+    if not channel then
+        return ns.Print("Dungeon run - " .. Summary(run) .. " |cff8a8a8a(not in a group: just for you)|r")
+    end
+    if Combat() then
+        postHeld = true
+        return ns.Print("Dungeon run: posting to your party once the fight's over.")
+    end
+    postHeld = false
+    local send = (C_ChatInfo and C_ChatInfo.SendChatMessage) or SendChatMessage
+    if not (send and pcall(send, ns.DungeonRunChatLine(run), channel)) then
+        ns.Print("Dungeon run: couldn't post to your party - " .. Summary(run))
+    end
+end
+
+-- End run: the clock, XP and gold stop where they are, and the stats go to your party
+-- (again on a second press)
+local function EndRun()
+    local run = Run()
+    if not (run and run.enteredAt) then return end
+    if not run.ended then
+        run.elapsed = Elapsed(run)
+        run.ended = time()
+        run.moneyEnd = Safe(GetMoney) or 0
+    end
+    Post(run)
+    if ns.RefreshDungeonRun then ns.RefreshDungeonRun() end
+end
+ns.EndDungeonRun = EndRun
+
 -- a boss you'd killed, seen alive: the dungeon's been reset - a new run, from now
 local function SeenAlive(unit)
     local run = Run()
-    if not (run and run.enteredAt) then return end
+    if not (run and run.enteredAt) or run.ended then return end
     local name = Safe(UnitName, unit)
     if type(name) ~= "string" or Safe(UnitIsDead, unit) ~= false or Safe(UnitCanAttack, "player", unit) ~= true then return end
     local b = Boss(run, name)
@@ -212,7 +304,7 @@ local Paint
 -- the model's in: show it, and remember what it looks like (for next time - this one stays)
 local function Learn(p)
     local e = p.entry
-    if not e then return end
+    if not e or p.face == "picture" then return end -- (a picture of it already: that stays)
     p.face, p.tries = "model", 99
     local ok, display = pcall(p.model.GetDisplayInfo, p.model)
     if ok and type(display) == "number" and not ns.IsSecret(display) and display > 0 then
@@ -317,25 +409,45 @@ local function LoadModel(p)
     p.modelAt = GetTime()
 end
 
--- its face: a 3D model - what it looked like before, the Adventure Guide's, or the creature's
--- own once the game has it to hand (asked again every few seconds, as the game only has a
--- creature once it's been near one) - and a picture till then: the guide's, its portrait
--- from when you saw it, or a skull
+-- its face: a 3D model - what it looked like before, the look Hearthbound ships for it
+-- (BossLooks.lua), the Adventure Guide's, or the creature's own once the game has it to hand
+-- (asked again every few seconds, as the game only has a creature once it's been near one) -
+-- and a picture till then: the guide's, its portrait from when you saw it, or a skull
 local function SetFace(p, e)
     local run = Run()
     local art = run and run.key and ns.DungeonBossArt and ns.DungeonBossArt(run.key)
     art = art and art[e.name:lower()]
     local learnt = Looks()[e.name:lower()]
-    local display = learnt or (art and art.display)
+    local shipped = ns.BOSS_LOOKS and ns.BOSS_LOOKS[e.name:lower()]
+    -- a picture of its face that Hearthbound ships (Media\Bosses): that, as it is - nothing to load
+    local pics = ns.BOSS_PICTURES or {}
+    local pic = (learnt and pics[learnt] and learnt) or (shipped and pics[shipped] and shipped)
+    if pic then
+        local want = e.name .. "|picture " .. pic
+        if p.shownId ~= want then
+            p.shownId, p.face, p.tries, p.modelAt = want, "picture", 99, nil
+            p.display, p.npc, p.captured, p.source = pic, nil, nil, "Hearthbound's pictures"
+            p.model:ClearModel()
+            p.icon:SetTexture(MEDIA .. "Bosses\\" .. pic)
+            p.icon:SetTexCoord(0, 1, 0, 1)
+        end
+        return
+    end
+    local display = learnt or shipped or (art and art.display)
     local npc = not display and NpcId(e) or nil
     local want = e.name .. "|" .. tostring(display or npc)
     if p.shownId ~= want then
         p.shownId, p.face, p.tries = want, nil, 0
         p.display, p.npc = display, npc
-        p.source = learnt and "seen before" or display and "the Adventure Guide" or npc and ("its NPC, " .. npc) or nil
+        p.source = learnt and "seen before" or shipped and "Hearthbound's list" or display and "the Adventure Guide"
+            or npc and ("its NPC, " .. npc) or nil
         p.model:ClearModel()
         p.modelAt = nil
         if display or npc then LoadModel(p) end
+        -- a display ID is one the game's files have (ours are checked against them, a learnt one
+        -- came from the game, the guide's is its own): shown straight away - this client doesn't
+        -- always say when such a model has loaded. Only a creature asked for by its NPC waits
+        if display then p.face = "model" end
         if p.captured ~= e.name then
             p.captured = nil
             if art and art.icon then
@@ -380,9 +492,12 @@ end
 local function Seen(unit)
     local name = Safe(UnitName, unit)
     if type(name) ~= "string" then return end
+    -- (one of a wing's bosses: that's the wing you're in)
+    local run = Run()
+    if run and run.enteredAt and not run.ended and WingOf(run, name) then ns.RefreshDungeonRun() end
     for _, p in ipairs(portraits) do
         local e = p.entry
-        if e and p:IsShown() and Same(e.name, name) and p.face ~= "model" then
+        if e and p:IsShown() and Same(e.name, name) and p.face ~= "model" and p.face ~= "picture" then
             if p.captured ~= e.name and SetPortraitTexture and pcall(SetPortraitTexture, p.icon, unit) then
                 p.captured = e.name
                 p.icon:SetTexCoord(0, 1, 0, 1)
@@ -415,6 +530,10 @@ local function FacesReport()
         end
     end
     if not any then ns.Print("Dungeon run: no portraits showing.") end
+    local n = 0
+    for _ in pairs(ns.BOSS_LOOKS or {}) do n = n + 1 end
+    ns.Print(n > 0 and format("  (Hearthbound's list of faces: %d bosses)", n)
+        or "  Hearthbound's list of faces isn't loaded - restart the game (a /reload doesn't load new files).")
 end
 
 local function Build()
@@ -461,6 +580,7 @@ local function Build()
     frame.rule:SetPoint("TOPRIGHT", -PAD, -64)
     frame.rareLabel = ns.Text(frame, 10, ns.color.gold, nil, nil, true)
     frame.rareLabel:SetText("Rares  |cff8a8a8a- not always there|r")
+    frame.endRun = ns.CreateButton(frame, "End run & post to party", WIDTH - PAD * 2, 20, EndRun)
     local elapsed = 0
     frame:SetScript("OnUpdate", function(_, dt)
         elapsed = elapsed + dt
@@ -494,10 +614,11 @@ function ns.RefreshDungeonRun()
         end
         return
     end
-    frame.title:SetText(ns.InlineIcon("Interface\\Icons\\INV_Misc_Key_14", 14) .. run.name)
+    frame.title:SetText(ns.InlineIcon("Interface\\Icons\\INV_Misc_Key_14", 14) .. run.name
+        .. (run.ended and "  |cff8a8a8a(ended)|r" or ""))
     frame.time:SetText(Clock(Elapsed(run)))
     frame.xp:SetText(ns.Comma and ns.Comma(run.xp or 0) or tostring(run.xp or 0))
-    local money = (Safe(GetMoney) or 0) - (run.money or 0)
+    local money = Made(run)
     frame.gold:SetText(ns.Money and ns.Money(math.max(0, money)) or tostring(money))
     if combat then
         -- the click buttons can't move, come or go in a fight: just what they show
@@ -512,9 +633,11 @@ function ns.RefreshDungeonRun()
     -- rare spawns (not always there), then the rares met inside
     local bosses, rares = {}, {}
     for _, b in ipairs(run.bosses) do
-        local ok, spawn = pcall(RareSpawn, b)
-        if ok and spawn then rares[#rares + 1] = b else bosses[#bosses + 1] = b end
-        if not ok then Oops(spawn) end
+        if InWing(run, b) then -- (another wing's: not shown)
+            local ok, spawn = pcall(RareSpawn, b)
+            if ok and spawn then rares[#rares + 1] = b else bosses[#bosses + 1] = b end
+            if not ok then Oops(spawn) end
+        end
     end
     for _, r in ipairs(run.rares) do rares[#rares + 1] = r end
     local i, y = 0, -72
@@ -542,6 +665,11 @@ function ns.RefreshDungeonRun()
         frame.rareLabel:Hide()
     end
     for n = i + 1, #portraits do portraits[n]:Hide() end
+    -- the button under them all
+    frame.endRun.text:SetText(run.ended and "Post the run to party again" or "End run & post to party")
+    frame.endRun:ClearAllPoints()
+    frame.endRun:SetPoint("TOPLEFT", PAD, y - 2)
+    y = y - 2 - 20 - GAP
     frame:SetHeight(-y + PAD - GAP + 2)
     frame:Show()
 end
@@ -618,7 +746,7 @@ table.insert(ns.inits, function()
     if hooksecurefunc then
         hooksecurefunc(ns, "AddXPSource", function(kind, amount)
             local run = Run()
-            if kind == "kill" and run and run.enteredAt and type(amount) == "number" then
+            if kind == "kill" and run and run.enteredAt and not run.ended and type(amount) == "number" then
                 run.xp = (run.xp or 0) + amount
                 run.kills = (run.kills or 0) + 1
             end
@@ -629,7 +757,11 @@ table.insert(ns.inits, function()
         if success == 1 or success == true then Killed(name, true) end
     end)
     ns.On("BOSS_KILL", function(_, _, name) Killed(name, true) end)
-    ns.On("PLAYER_REGEN_ENABLED", function() if held then ns.RefreshDungeonRun() end end)
+    ns.On("PLAYER_REGEN_ENABLED", function()
+        if held then ns.RefreshDungeonRun() end
+        local run = Run()
+        if postHeld and run then Post(run) end
+    end)
     -- a reset: the game says so ("Wailing Caverns has been reset."), and the next time in is a new run
     local said = rawget(_G, "INSTANCE_RESET_SUCCESS") or "%s has been reset."
     local pattern = "^" .. said:gsub("([%(%)%.%[%]%*%+%-%?%^%$])", "%%%1"):gsub("%%s", "(.+)") .. "$"

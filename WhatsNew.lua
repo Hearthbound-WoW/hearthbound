@@ -10,6 +10,17 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.5", items = {
+        { "A face for every boss",
+          "The dungeon run window shows a picture of each boss's face from the moment you go in - every classic dungeon's bosses, met or not. Scarlet Monastery, Blackrock Spire, Dire Maul and Stratholme show the wing you're in, and their bosses are crossed off properly now. (Forever's new dungeons: a boss's face once you've seen it.)",
+          settings = "dungeons" },
+        { "End the run, tell the party",
+          "End run & post to party, at the bottom of the run window: the clock, XP and gold stop where they are, and the run's stats go to your group's chat. Going in again is a fresh run.",
+          settings = "dungeons" },
+        { "Nameplates your size",
+          "Set the nameplates' width, height, name and health text size and font in Settings - they come as they were. Your debuffs (Serpent Sting, Hunter's Mark...) now sit right of the bar, clear of the level and name.",
+          settings = "plates" },
+    } },
     { version = "0.14.4", items = {
         { "Faces on the dungeon run portraits",
           "Boss portraits show the boss's face instead of a skull: the game's own model when it has one, otherwise the boss itself once you've seen it - remembered for next time, on every character. /hb run faces says where each one comes from.",
