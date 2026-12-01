@@ -75,7 +75,8 @@ tools into one window, and keeps a record of each character's journey to 60.
   order with its giver and zone, the ones you've done ticked and where to start
 - A run window in each dungeon: the time, the XP from your kills and the gold you've made,
   and the bosses as portraits, crossed off as they die; rare-spawn bosses and rares you
-  meet sit in a row of their own, as they aren't always there (`/hb run`)
+  meet sit in a row of their own, as they aren't always there. End the run to stop the
+  clock and post its stats to your party (`/hb run`)
 - Dungeon pick-ups: a guide of its own, beside the levelling guide, that collects a
   dungeon's quests and everything they need first, nearest stop first, then takes
   you to the entrance - without moving your place in the route (`/hb pickup`)
@@ -99,6 +100,7 @@ tools into one window, and keeps a record of each character's journey to 60.
   and stacking (on by default) so a pull's plates sit one above another a small gap apart,
   each one easy to click and target
 - Each nameplate's health on its bar: the number on the left, the % on the right
+- Nameplate width, height, text sizes and font of your choosing in Settings
 - Enemy players in their class colour in PvP; or leave nameplates to the game or another
   nameplate addon (Hearthbound steps aside by itself when one like Plater is loaded)
 - Rares near you at the top of the quest targets window, ready to target and mark
@@ -181,4 +183,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.14.4
+0.14.5

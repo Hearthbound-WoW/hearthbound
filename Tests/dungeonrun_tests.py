@@ -25,7 +25,7 @@ L.execute(open(os.path.join(HERE, "wowmock.lua"), encoding="utf-8").read())
 L.execute("""
 W = { inside = false, money = 10000, now = 100000 }
 IsInInstance = function() return W.inside, W.inside and "party" or "none" end
-GetInstanceInfo = function() if W.inside then return "Wailing Caverns", "party" end return "Kalimdor", "none" end
+GetInstanceInfo = function() if W.inside then return W.dungeon or "Wailing Caverns", "party" end return "Kalimdor", "none" end
 GetMoney = function() return W.money end
 time = function() return W.now end
 """)
@@ -68,6 +68,8 @@ end
 SetPortraitTexture = function(tex, unit) tex._portraitOf = unit end
 """)
 L.eval("""function(ns)
+    ns.RealDungeonBosses, ns.RealBossLooks = ns.DungeonBosses, ns.BOSS_LOOKS
+    ns.BOSS_LOOKS = {} -- (the faces Hearthbound ships: tried further down)
     ns.DungeonBosses = function(key) return { "Lady Anacondra", "Lord Cobrahn", "Mutanus the Devourer", "Kresh" } end
     ns.QuestieIdsByName = function(kind, name)
         if name == "Lord Cobrahn" then return { 3669 } end
@@ -106,8 +108,8 @@ check("a boss that's a rare spawn: in the rares' row, as it isn't always there",
 check("...the others in the bosses' row", all(not p.rare for p in ps if p.entry.name != "Kresh"))
 ana = next((p for p in ps if p.entry.name == "Lady Anacondra"), None)
 check("a boss in the Adventure Guide: its model from the guide", ana is not None and ana.display == 4060, ana and ana.display)
-check("...and the guide's picture of it while that loads", ana.icon._shown and ana.icon._texture == "ej-anacondra"
-      and ana.model._alpha == 0, (ana.icon._texture, ana.model._alpha))
+check("...shown straight away (the client doesn't always say a model has loaded)", ana.face == "model"
+      and ana.model._alpha == 1 and not ana.icon._shown, (ana.face, ana.model._alpha))
 cob = next((p for p in ps if p.entry.name == "Lord Cobrahn"), None)
 check("one that isn't: its own model, as its NPC from QuestieDB", cob is not None and cob.npc == 3669, cob and cob.npc)
 check("...a skull while the game doesn't have it to hand", cob.icon._shown and "Skull" in str(cob.icon._texture)
@@ -236,6 +238,121 @@ said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
 check("a boss you'd killed, seen alive: the dungeon was reset - a new run", not any(b.killedAt for b in run.bosses.values())
       and any("alive again" in m for m in said), said)
 L.execute("W.units = {}")
+
+# ending the run: its numbers stop, and its line goes to your party
+L.execute("""
+W.group, W.sent = "party", {}
+IsInGroup = function(kind) if kind == LE_PARTY_CATEGORY_INSTANCE then return W.group == "instance" end return W.group == "party" end
+LE_PARTY_CATEGORY_HOME, LE_PARTY_CATEGORY_INSTANCE = 1, 2
+C_ChatInfo = { SendChatMessage = function(msg, channel) table.insert(W.sent, { msg = msg, channel = channel }) end }
+""")
+L.eval("function(ns) ns.AddXPSource('kill', 400) end")(ns)
+L.execute("W.now = W.now + 65 W.money = W.money + 12345")
+fire("ENCOUNTER_END", 1, "Lady Anacondra", 1, 5, 1)
+ns.RefreshDungeonRun()
+check("the window has an End run button", win.endRun._shown and "End run" in str(win.endRun.text._text), win.endRun.text._text)
+win.endRun._scripts.OnClick(win.endRun)
+sent = list(G.W.sent.values())
+line = str(sent[0].msg) if sent else ""
+check("End run posts the run to your party", len(sent) == 1 and sent[0].channel == "PARTY", len(sent))
+check("...its time, XP, kills, gold and bosses",
+      line.startswith("[Hearthbound] Wailing Caverns run: 1:05, 400 XP from 1 kill, 1g 23s 45c gold, bosses 1/3"), line)
+check("...in plain text (chat won't take colours)", "|" not in line, line)
+run = ns.DungeonRunState()
+L.eval("function(ns) ns.AddXPSource('kill', 999) end")(ns)
+L.execute("W.now = W.now + 300 W.money = W.money + 99999")
+fire("ENCOUNTER_END", 1, "Lord Cobrahn", 1, 5, 1)
+ns.RefreshDungeonRun()
+check("ended: the clock, XP, gold and bosses stop where they were",
+      run.xp == 400 and str(win.time._text) == "1:05" and "23" in str(win.gold._text)
+      and not any(b.killedAt for b in run.bosses.values() if b.name == "Lord Cobrahn"), (run.xp, win.time._text, win.gold._text))
+check("...the window says so, and the button posts it again",
+      "(ended)" in str(win.title._text) and "again" in str(win.endRun.text._text), (win.title._text, win.endRun.text._text))
+fire("PLAYER_ENTERING_WORLD")  # (a /reload, still inside)
+G.MOCK.RunTimers()
+check("...a /reload inside keeps it ended", ns.DungeonRunState().ended is not None and ns.DungeonRunState().xp == 400)
+# again: in a fight, it waits; in a dungeon finder group, the instance channel; on your own, just to you
+L.execute("W.combat = true W.group = 'instance'")
+win.endRun._scripts.OnClick(win.endRun)
+check("posting in a fight waits for it to end", len(G.W.sent) == 1)
+L.execute("W.combat = false")
+fire("PLAYER_REGEN_ENABLED")
+check("...then posts, to a dungeon finder group's channel", len(G.W.sent) == 2 and G.W.sent[2].channel == "INSTANCE_CHAT")
+L.execute("W.group = nil")
+before = len(G.MOCK.printed)
+win.endRun._scripts.OnClick(win.endRun)
+said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
+check("on your own: the stats just for you", len(G.W.sent) == 2 and any("just for you" in m for m in said), said)
+# out and straight back in: a new run (an ended run doesn't carry on)
+L.execute("W.inside = false W.now = W.now + 10")
+fire("ZONE_CHANGED_NEW_AREA")
+G.MOCK.RunTimers()
+L.execute("W.inside = true W.now = W.now + 60")
+fire("PLAYER_ENTERING_WORLD")
+G.MOCK.RunTimers()
+check("after ending it, going back in is a new run", ns.DungeonRunState().ended is None and ns.DungeonRunState().xp == 0)
+
+# the faces Hearthbound ships: every classic dungeon boss's look, from the start
+looks = ns.RealBossLooks
+count = L.eval("function(t) local n = 0 for _ in pairs(t or {}) do n = n + 1 end return n end")(looks)
+check("Hearthbound ships the bosses' faces", count >= 200 and looks["rethilgore"] == 524, count)
+L.eval("function(ns) ns.BOSS_LOOKS = ns.RealBossLooks end")(ns)
+ns.DungeonRunCommand('new')
+shown = [c for c in win._children.values() if c.entry is not None and c._shown]
+ana = next(c for c in shown if c.entry.name == "Lady Anacondra")
+check("...a boss you've never met: a picture of its face, from the start", ana.display == looks["lady anacondra"]
+      and ana.source == "Hearthbound's pictures" and ana.face == "picture", (ana.display, ana.source, ana.face))
+check("...shown, not a skull", ana.icon._shown and str(ana.icon._texture).endswith("Bosses\\" + str(ana.display))
+      and ana.model._alpha == 0, (ana.icon._texture, ana.model._alpha))
+pics = L.eval("function(ns) local t = {} for d in pairs(ns.BOSS_PICTURES or {}) do t[#t + 1] = d end return t end")(ns)
+pics = list(pics.values())
+gone = [d for d in pics if not os.path.exists(os.path.join(ADDON, "Media", "Bosses", "%d.tga" % d))]
+check("every picture the list names is there", len(pics) >= 190 and not gone, (len(pics), gone[:5]))
+covered = L.eval("""function(ns) local n, all = 0, 0
+    for _, d in pairs(ns.BOSS_LOOKS) do all = all + 1 if ns.BOSS_PICTURES[d] then n = n + 1 end end
+    return n, all end""")(ns)
+check("...a picture for nearly every boss with a known look", covered[0] >= covered[1] - 6, covered)
+before = len(G.MOCK.printed)
+ns.DungeonRunCommand("faces")
+said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
+check("/hb run faces says the list is loaded", any("list of faces: " in m for m in said), said[-1:])
+
+# the bosses' names as the game has them: no wing in front, no trash, shared loot split up
+real = ns.RealDungeonBosses
+names, wings = real("sm")
+names = list(names.values())
+wings = [wings[i] if wings[i] is not None else None for i in range(1, len(names) + 1)]
+check("a dungeon's bosses by their own names, not the loot table's (\"Graveyard: Ironspine\")",
+      "Ironspine" in names and not any(":" in n for n in names) and not any("Trash" in n for n in names), names)
+check("...each with its wing", wings[names.index("Ironspine")] == "Graveyard" and wings[names.index("Herod")] == "Armory",
+      list(zip(names, wings))[:4])
+st = list(real("st")[0].values())
+check("...one loot entry shared by several bosses: each of them", all(n in st for n in ("Dreamscythe", "Weaver", "Hazzas", "Morphaz")), st)
+strat, swings = real("strat")
+strat = list(strat.values())
+check("...and \"Stratholme - Balzaphon\" is Balzaphon, with no wing", "Balzaphon" in strat
+      and swings[strat.index("Balzaphon") + 1] is None and "Plans" not in strat, strat)
+missing = [n for k in ("rfc", "wc", "dm", "sfk", "bfd", "stocks", "gnomer", "rfk", "sm", "rfd", "ulda", "zf", "mara", "st",
+                       "brd", "lbrs", "diremaul", "scholo", "strat")
+           for n in real(k)[0].values() if n.lower() not in looks]
+check("every classic dungeon's bosses have a face but a very few", len(missing) <= 3, missing)
+
+# a dungeon with wings: all its bosses at first, then just the wing you're in
+L.eval("function(ns) ns.DungeonBosses = ns.RealDungeonBosses end")(ns)
+L.execute("W.dungeon = 'Scarlet Monastery'")
+ns.DungeonRunCommand('new')
+def showing():
+    return sorted(str(c.entry.name) for c in win._children.values() if c.entry is not None and c._shown)
+first = showing()
+check("Scarlet Monastery: every wing's bosses until it's clear which wing", "Ironspine" in first and "Herod" in first
+      and "High Inquisitor Whitemane" in first, first)
+fire("ENCOUNTER_END", 1, "Interrogator Vishas", 1, 5, 1)
+ns.RefreshDungeonRun()
+now = showing()
+check("...a Graveyard boss down: just the Graveyard's", "Ironspine" in now and "Herod" not in now and len(now) < len(first), now)
+check("...and its tally counts just those", "bosses 1/" + str(len(now)) in L.eval("function(ns) return ns.DungeonRunChatLine(ns.DungeonRunState()) end")(ns),
+      L.eval("function(ns) return ns.DungeonRunChatLine(ns.DungeonRunState()) end")(ns))
+L.execute("W.dungeon = nil")
 
 # closing it, /hb run, and the setting
 L.execute("W.combat = true")

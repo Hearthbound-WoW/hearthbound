@@ -582,7 +582,7 @@ local function BuildSettingsPage(page)
     col:Check("Leave nameplates to the game or another addon", "platesOff",
         "Hearthbound doesn't touch nameplates at all: no style, no threat bar, no stacking or size changes, and the game's own nameplate settings come back. For the game's plain nameplates, or another nameplate addon (switched on by itself once when one like Plater or Kui is loaded). The settings below then do nothing.")
     col:Check("Nameplates in Hearthbound's style", "hbPlates",
-        "Nameplates drawn in the addon's look: the level and name above a flat health bar on a dark panel with a crisp border, health %, the threat bar and the cast bar under it, your debuffs above, the raid marker beside it - and your target in gold, with the others dimmed. Off: the game's own nameplates, with just the threat bar under them.")
+        "Nameplates drawn in the addon's look: the level and name above a flat health bar on a dark panel with a crisp border, health %, the threat bar and the cast bar under it, your debuffs to its right, the raid marker to its left - and your target in gold, with the others dimmed. Off: the game's own nameplates, with just the threat bar under them.")
     col:Check("Threat bar under enemy nameplates", "threatPlates",
         "In combat, a thin bar under each enemy's nameplate, filled to your threat: red - you have aggro, yellow - you're losing it (or about to pull it off someone), green - it's on someone else. The plate itself isn't changed. Needs the game's enemy nameplates on (V). Try it: target an enemy and type /hb plates test.")
     col:Check("Class colours for enemy players", "plateClassColours",
@@ -598,6 +598,28 @@ local function BuildSettingsPage(page)
     col:Check("Threat % in a group", "threatPlatesText", "Your threat %, left of the bar in its colour - in a group or with a pet out (solo it's always you).")
     col:Check("My debuffs above nameplates", "threatPlatesDebuffs",
         "With the game's own nameplates (Hearthbound's style off): your own debuffs in a row above the name, instead of the game's. (Hearthbound's style always shows yours.)")
+    -- Hearthbound's plates: their size and text
+    col:Header("Nameplate size and text")
+    col:Slider("Nameplate width", "plateWidth",
+        "How wide Hearthbound's nameplates are (130 as they come). Stacked plates and what a click lands on follow it.", 80, 220, 2, "%d")
+    col:Slider("Nameplate height", "plateHeight",
+        "How tall the health bar is (16 as it comes). Stacked plates are spaced to fit it.", 8, 32, 1, "%d")
+    col:Slider("Name text size", "plateNameSize", "The level and name above the bar (9 as it comes).", 6, 16, 1, "%d")
+    col:Slider("Health text size", "plateHealthSize", "The health number and % on the bar (9 as it comes).", 6, 16, 1, "%d")
+    col:Choice({
+        { value = "addon", label = "Hearthbound's font" },
+        { value = "game", label = "The game's font (Friz Quadrata)" },
+        { value = "narrow", label = "Arial Narrow" },
+        { value = "skurri", label = "Skurri" },
+        { value = "morpheus", label = "Morpheus" },
+    }, function() return ns.db.plateFont or "addon" end,
+       function(v) ns.db.plateFont = v; ns.RefreshAll() end,
+       "nameplate font text typeface hearthbound game friz quadrata arial narrow skurri morpheus")
+    col:Button("Nameplate size and text as they came", function()
+        ns.db.plateWidth, ns.db.plateHeight, ns.db.plateNameSize, ns.db.plateHealthSize, ns.db.plateFont = 130, 16, 9, 9, "addon"
+        ns.RefreshAll()
+        RefreshWidgets()
+    end)
 
     -- Dungeons: the run window, and dungeons in the levelling guide
     col = In("dungeons")

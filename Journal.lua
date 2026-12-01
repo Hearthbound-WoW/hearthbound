@@ -1253,12 +1253,31 @@ local function BossList(d)
     return list
 end
 
--- a dungeon's bosses in kill order, by name (for the dungeon run tracker)
+-- a dungeon's bosses in kill order, by name (for the dungeon run tracker), and each one's wing.
+-- The loot tables name some by wing ("Graveyard: Ironspine", "Lower - Highlord Omokk"), list
+-- the trash and the odd chest or tablet, and share one entry between bosses ("A / B (shared
+-- loot)"): just the bosses' own names, as the game has them
+local NOT_BOSSES = { trash = true, ["darkstone tablet"] = true, plans = true, tribute = true,
+                     ["knot thimblejack's cache"] = true, ["shen'dralar provisioner"] = true }
 function ns.DungeonBosses(key)
     local d = byKey[key]
-    local names = {}
-    for _, b in ipairs(d and BossList(d) or {}) do names[#names + 1] = b.name end
-    return names
+    local names, wings, seen = {}, {}, {}
+    for _, b in ipairs(d and BossList(d) or {}) do
+        local wing, name = b.name:match("^([^:]+): (.+)$")
+        if not wing then wing, name = b.name:match("^(.-) %- (.+)$") end
+        if not wing then name = b.name end
+        if wing and d.name and wing:lower() == d.name:lower() then wing = nil end -- ("Stratholme - Balzaphon")
+        name = name:gsub("%s*%(shared loot%)$", "")
+        for each in (name .. " / "):gmatch("(.-) / ") do
+            local one = each:match("^%s*(.-)%s*$")
+            if one ~= "" and not NOT_BOSSES[one:lower()] and not seen[one:lower()] then
+                seen[one:lower()] = true
+                names[#names + 1] = one
+                wings[#names] = wing
+            end
+        end
+    end
+    return names, wings
 end
 
 -- the Adventure Guide's look for a dungeon's bosses, by lower-case name (the encounter's
