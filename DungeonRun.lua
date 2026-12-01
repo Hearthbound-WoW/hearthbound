@@ -49,7 +49,15 @@ local function Combat() return InCombatLockdown and InCombatLockdown() or false 
 
 local function On() return ns.db and ns.db.dungeonRun ~= false end
 
-local function Run() return ns.cdb and ns.cdb.dungeonRun end
+-- The run, saved per character in its own place (runWindow). It used to share dungeonRun with
+-- the dungeon timer (Tracking.lua), which wrote over it - a run saved there moves over once
+local function Run()
+    local c = ns.cdb
+    if not c then return nil end
+    local old = c.dungeonRun
+    if not c.runWindow and type(old) == "table" and old.bosses then c.runWindow, c.dungeonRun = old, nil end
+    return c.runWindow
+end
 
 -- in a dungeon now: its name (nil outside, or in a raid, battleground...)
 local function DungeonHere()
@@ -91,9 +99,9 @@ local function NewRun(name)
     for i, b in ipairs(names or {}) do
         bosses[#bosses + 1] = { name = b, wing = wings and wings[i] or nil }
     end
-    ns.cdb.dungeonRun = { name = name, key = key, started = time(), elapsed = 0, money = Safe(GetMoney) or 0,
-                          xp = 0, kills = 0, bosses = bosses, rares = {} }
-    return ns.cdb.dungeonRun
+    ns.cdb.runWindow = { name = name, key = key, started = time(), elapsed = 0, money = Safe(GetMoney) or 0,
+                          xp = 0, kills = 0, bosses = bosses, rares = {}, names = 2 }
+    return ns.cdb.runWindow
 end
 
 local function Boss(run, name)
@@ -150,6 +158,25 @@ local function Killed(name, isBoss)
     if ns.RefreshDungeonRun then ns.RefreshDungeonRun() end
 end
 
+-- A run begun before the bosses had their own names ("Lower - Highlord Omokk", trash and all):
+-- its list made again, with what you'd killed kept
+local function Tidy(run)
+    if run.names == 2 or not (run.key and ns.DungeonBosses) then return end
+    local killed = {}
+    for _, b in ipairs(run.bosses or {}) do
+        if b.killedAt and type(b.name) == "string" then
+            local own = b.name:match("^[^:]+: (.+)$") or b.name:match("^.- %- (.+)$") or b.name
+            killed[own:lower()] = b.killedAt
+        end
+    end
+    local names, wings = ns.DungeonBosses(run.key)
+    local bosses = {}
+    for i, n in ipairs(names or {}) do
+        bosses[#bosses + 1] = { name = n, wing = wings and wings[i] or nil, killedAt = killed[n:lower()] }
+    end
+    run.bosses, run.names = bosses, 2
+end
+
 -- coming in: a new run, or the one you were on carries on
 local function Enter(name)
     local run = Run()
@@ -158,6 +185,7 @@ local function Enter(name)
     local carry = run and Same(run.name, name) and not run.reset
         and (run.enteredAt or (not run.ended and run.leftAt and time() - run.leftAt < CARRY_ON))
     if not carry then run = NewRun(name) end
+    Tidy(run)
     run.enteredAt = run.enteredAt or time()
     run.leftAt = nil
     return run
@@ -742,6 +770,7 @@ function ns.DungeonRunCommand(arg)
 end
 
 table.insert(ns.inits, function()
+    Run() -- (a run saved where the dungeon timer keeps its own: moved before the timer sees it)
     -- the XP and kills the XP tracker counts, inside a dungeon: this run's
     if hooksecurefunc then
         hooksecurefunc(ns, "AddXPSource", function(kind, amount)

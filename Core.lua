@@ -144,9 +144,16 @@ ns.unlocked = false
 ---------------------------------------------------------------------------
 local handlers = {}
 local eventFrame = CreateFrame("Frame")
+-- each handler on its own: one that errors is reported, and the rest still run (one part of the
+-- addon going wrong mustn't stop the others hearing the event)
+local function Report(err)
+    local handler = geterrorhandler and geterrorhandler()
+    if handler then pcall(handler, err) end
+end
 eventFrame:SetScript("OnEvent", function(_, event, ...)
     for _, fn in ipairs(handlers[event]) do
-        fn(event, ...)
+        local ok, err = pcall(fn, event, ...)
+        if not ok then Report(err) end
     end
 end)
 
@@ -169,7 +176,8 @@ end
 
 function ns.RefreshAll()
     for _, fn in ipairs(ns.refreshers) do
-        fn()
+        local ok, err = pcall(fn)
+        if not ok then Report(err) end
     end
 end
 

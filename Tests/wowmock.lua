@@ -241,6 +241,8 @@ function hooksecurefunc(a, b, c)
     end
 end
 function StaticPopup_Show() end
+-- the game's error handler: what the addon reports goes into MOCK.errors
+function geterrorhandler() return function(err) table.insert(MOCK.errors, "reported: " .. tostring(err)) end end
 function GetAddOnMetadata() return nil end
 function IsAddOnLoaded() return false end
 function GetTalentInfo() return nil end
