@@ -34,19 +34,24 @@ local function Plate(unit, boxed)
     holder.healthBar:SetStatusBarColor(0.9, 0.1, 0.1)
     p.UnitFrame.name = MOCK.New("FontString", p.UnitFrame)
     p.UnitFrame.BuffFrame = MOCK.New("Frame", p.UnitFrame)
-    -- its debuff list, hung off the game's health bar (as the game does), and both keeping
-    -- their anchors, so we can see where they end up
+    -- its debuff rows, hung off the game's name and health bar (as the game does), keeping their
+    -- anchors so we can see where they end up - but, like the game, never letting an addon ask
     local bf = p.UnitFrame.BuffFrame
     bf.DebuffListFrame = MOCK.New("Frame", bf)
-    for _, f in ipairs({ bf, bf.DebuffListFrame }) do
+    bf.CrowdControlListFrame = MOCK.New("Frame", bf)
+    for _, f in ipairs({ bf, bf.DebuffListFrame, bf.CrowdControlListFrame }) do
         f._points = {}
+        f.SetAllPoints = function(self, to) self._points = { { "ALL", to } } end
         f.SetPoint = function(self, point, rel, relPoint, x, y) table.insert(self._points, { point, rel, relPoint, x, y }) end
         f.ClearAllPoints = function(self) self._points = {} end
-        f.GetNumPoints = function(self) return #self._points end
-        f.GetPoint = function(self, i) local q = self._points[i or 1] if q then return q[1], q[2], q[3], q[4], q[5] end end
+        for _, ask in ipairs({ "GetNumPoints", "GetPoint", "GetWidth", "GetHeight", "GetSize", "GetRect" }) do
+            f[ask] = function() error("Action[FrameMeasurement] failed because[Can't measure restricted regions]") end
+        end
     end
-    bf:SetPoint("BOTTOM", p.UnitFrame, "TOP", 0, 0)
-    bf.DebuffListFrame:SetPoint("BOTTOM", holder.healthBar, "TOP", 0, 5)
+    bf:SetAllPoints(p.UnitFrame)
+    bf.DebuffListFrame:SetPoint("LEFT", holder.healthBar, "LEFT", 0, 0)
+    bf.DebuffListFrame:SetPoint("BOTTOM", p.UnitFrame.name, "TOP", 0, 0)
+    bf.CrowdControlListFrame:SetPoint("LEFT", holder.healthBar, "RIGHT", 5, 0)
     -- (no p.namePlateUnitToken: like the user's client, the plate doesn't say which unit it shows)
     MOCK.plates[unit] = p
     return p
@@ -205,42 +210,57 @@ L.execute("for _, fn in ipairs(MOCK.timers) do fn() end MOCK.timers = {}")
 e = d1.edges[1]._color
 check("your target: gold border and glow", rgb(e)[0] > 0.6 and rgb(e)[2] < 0.6 and d1.glow._shown, rgb(e))
 check("...the other plates dim", d2._alpha < 1 and d1._alpha == 1, (d1._alpha, d2._alpha))
-# your debuffs beside the bar
+# your debuffs above the name line
 G.MOCK.auras["nameplate1"] = L.table_from({1: L.table_from({"icon": 136207, "applications": 3, "duration": 15, "expirationTime": 1010})})
 fire("UNIT_AURA", "nameplate1")
 same = L.eval("function(a, b) return a == b end")  # (two Python wrappers of one Lua table aren't ==)
 bf = p1.UnitFrame.BuffFrame
-check("the game's own debuffs are moved onto our plate, and showing", same(bf._parent, d1) and bf._alpha == 1 and bf._shown,
-      (same(bf._parent, d1), bf._alpha))
-check("...so our own row stays out of the way", not d1.debuffs._shown)
 at = L.eval("function(f, i) local q = f._points[i or 1] if q then return q[1], q[2], q[3], q[4], q[5] end end")
-pt = at(bf)
-check("...right of our bar, clear of the level and name (and the plate above)",
-      pt[0] == "LEFT" and pt[2] == "RIGHT" and (same(pt[1], d1) or same(pt[1], d1.threat.text)), pt)
-dl = bf.DebuffListFrame
-pt = at(dl)
-check("...its list (hung off the game's bar) brought along with it", pt[0] == "LEFT" and same(pt[1], bf), pt)
-bf.SetPoint(bf, "BOTTOM", d1, "TOP", 0, 5)
-pt = at(bf)
-check("the game moving them back over the name: straight back beside the bar",
-      len(bf._points) == 1 and pt[0] == "LEFT" and pt[2] == "RIGHT", [at(bf, i) for i in range(1, len(bf._points) + 1)])
-G.MOCK.threat["nameplate1"] = L.table_from({1: True, 2: 2, 3: 92})
-G.MOCK.group = True
-fire("UNIT_THREAT_LIST_UPDATE", "nameplate1")
-pt = at(bf)
-check("with the threat % showing: after it", d1.threat.text._shown and same(pt[1], d1.threat.text), pt)
-G.MOCK.threat["nameplate1"] = None
-G.MOCK.group = False
-fire("UNIT_THREAT_LIST_UPDATE", "nameplate1")
-pt = at(bf)
-check("...and back beside the bar when it goes", same(pt[1], d1), pt)
+check("the game's own debuffs are moved onto our plate, and showing (its frames can't be measured)",
+      same(bf._parent, d1) and bf._alpha == 1 and bf._shown, (same(bf._parent, d1), bf._alpha, bf._shown))
+check("...so our own row stays out of the way", not d1.debuffs._shown)
+dl, cc = bf.DebuffListFrame, bf.CrowdControlListFrame
+
+
+def above(f):
+    q = at(f)
+    return len(f._points) == 1 and q[0] == "BOTTOMLEFT" and q[2] == "TOPLEFT" and same(q[1], d1) and q[4] >= 3 + 9 + 3
+
+
+check("...the row of them above our level and name, not on the game's name text any more", above(dl), at(dl))
+q = at(cc)
+check("...stuns and the like straight after it", len(cc._points) == 1 and same(q[1], dl) and q[2] == "BOTTOMRIGHT", q)
+dl.SetPoint(dl, "BOTTOM", p1.UnitFrame.name, "TOP", 0, 0)
+check("the game hanging the row back over our name: straight back above it", above(dl), at(dl))
+cc.ClearAllPoints(cc)
+cc.SetPoint(cc, "LEFT", p1.UnitFrame.healthBar, "RIGHT", 5, 0)
+check("...and the stuns row too", len(cc._points) == 1 and same(at(cc)[1], dl), at(cc))
+before = at(dl)[4]
+ns.db.plateNameSize = 14
+for fn in ns.refreshers.values():
+    fn()
+check("a bigger name (Settings): the debuffs move up with it", at(dl)[4] == before + 5, (before, at(dl)[4]))
+ns.db.plateNameSize = 9
+for fn in ns.refreshers.values():
+    fn()
+# a client that won't have them moved: our own row instead, not nothing
+L.execute("""
+MOCK.Plate('nameplate6')
+MOCK.plates.nameplate6.UnitFrame.BuffFrame.SetParent = function() error("can't move that") end
+""")
+G.MOCK.auras["nameplate6"] = L.table_from({1: L.table_from({"icon": 136207, "applications": 3, "duration": 15, "expirationTime": 1010})})
+fire("NAME_PLATE_UNIT_ADDED", "nameplate6")
+check("the game's debuffs can't be moved: our own row shows them", G.MOCK.plates["nameplate6"].hb.debuffs._shown)
+fire("NAME_PLATE_UNIT_REMOVED", "nameplate6")
+G.MOCK.plates["nameplate6"] = None
 # a client with no debuff frame on its plates: our own row instead
 L.execute("MOCK.Plate('nameplate5') MOCK.plates.nameplate5.UnitFrame.BuffFrame = nil")
 G.MOCK.auras["nameplate5"] = L.table_from({1: L.table_from({"icon": 136207, "applications": 3, "duration": 15, "expirationTime": 1010})})
 fire("NAME_PLATE_UNIT_ADDED", "nameplate5")
 d5 = G.MOCK.plates["nameplate5"].hb
 icons = [b for b in d5.debuffs.icons.values() if b._shown]
-check("no game debuff frame: your debuff in our own row beside the bar, with its stacks", d5.debuffs._shown and len(icons) == 1 and icons[0].count._text == 3)
+check("no game debuff frame: your debuff in our own row above the name, with its stacks", d5.debuffs._shown and len(icons) == 1
+      and icons[0].count._text == 3)
 # your unit frames
 check("the game's threat glow on your player and target frames is hidden", G.PlayerFrameFlash._alpha == 0 and G.TargetFrameFlash._alpha == 0)
 # the preview and debug
@@ -270,7 +290,7 @@ check("a new width and height: the plates take it straight away", (d1._w, d1._h)
 check("...the name and health text at their new sizes", d1.name._size is not None and d1.hpText._size is not None
       and d1.name._size - d1.hpText._size == 1, (d1.name._size, d1.hpText._size))
 check("...the game's (invisible) plates sized to match, so clicks and stacking follow",
-      G.MOCK.sized[1] == 178 and G.MOCK.sized[2] == 28 + 22 + 3, list(G.MOCK.sized.values()))
+      G.MOCK.sized[1] == 178 and G.MOCK.sized[2] == 28 + 22 + 3 + 28, list(G.MOCK.sized.values()))
 ns.db.plateFont = "narrow"
 for fn in ns.refreshers.values():
     fn()
@@ -279,7 +299,7 @@ ns.db.plateWidth, ns.db.plateHeight, ns.db.plateNameSize, ns.db.plateHealthSize,
 for fn in ns.refreshers.values():
     fn()
 check("back as they came", (d1._w, d1._h) == (130, 16) and "ARIALN" not in str(d1.name._font)
-      and G.MOCK.sized[2] == 44, (d1._w, d1._h, d1.name._font))
+      and G.MOCK.sized[2] == 72, (d1._w, d1._h, d1.name._font))
 opts = open(os.path.join(ADDON, "Options.lua"), encoding="utf-8").read()
 check("Settings has the size, text and font for them", all(k in opts for k in ('"plateWidth"', '"plateHeight"', '"plateNameSize"',
       '"plateHealthSize"', "ns.db.plateFont")))
@@ -289,9 +309,10 @@ G.MOCK.threat["nameplate1"] = L.table_from({1: True, 2: 3, 3: 100})
 for fn in ns.refreshers.values():
     fn()
 check("style off: our plate hidden, the game's art back", not d1._shown and p1.UnitFrame._alpha == 1)
-check("...and the game's debuffs handed back to its plate", same(p1.UnitFrame.BuffFrame._parent, p1.UnitFrame))
-pt = at(p1.UnitFrame.BuffFrame.DebuffListFrame)
-check("...its list back where the game had it", pt[0] == "BOTTOM" and pt[4] == 5 and len(p1.UnitFrame.BuffFrame.DebuffListFrame._points) == 1, pt)
+dl = p1.UnitFrame.BuffFrame.DebuffListFrame
+check("...and the game's debuffs handed back to its plate, hung where the game has them",
+      same(p1.UnitFrame.BuffFrame._parent, p1.UnitFrame) and len(dl._points) == 2 and at(dl, 1)[0] == "LEFT"
+      and at(dl, 2)[0] == "BOTTOM" and same(at(dl, 2)[1], p1.UnitFrame.name), [at(dl, i) for i in range(1, len(dl._points) + 1)])
 u = p1.hbThreat
 check("...with the threat bar under the game's health bar", u is not None and u._shown and rgb(u._color)[0] > 0.8)
 check("...and the game's health bar never recoloured", rgb(p1.UnitFrame.healthBar._color) == (0.9, 0.1, 0.1))
@@ -428,17 +449,17 @@ check("...a setting the client doesn't have is left alone", G.CV.nameplateLarger
 for plate in (p1, p2):
     plate.SetSize(plate, 100, 20)
 ns.RefreshAll()
-check("the game's plates small (100x20): spaced by our plate's height, not theirs (1.2 x 44 / 20)",
-      G.CV.nameplateOverlapV == "2.64", G.CV.nameplateOverlapV)
+check("the game's plates small (100x20): spaced by our plate's height, not theirs (1.2 x 72 / 20)",
+      G.CV.nameplateOverlapV == "4.32", G.CV.nameplateOverlapV)
 check("...and ours overlapping side to side stack, though the game's are narrower (140 / 100)",
       G.CV.nameplateOverlapH == "1.40", G.CV.nameplateOverlapH)
 for plate in (p1, p2):
-    plate.SetSize(plate, 138, 44)
+    plate.SetSize(plate, 138, 72)
 ns.RefreshAll()
 check("the game's plates our size: just the gap", G.CV.nameplateOverlapV == "1.20" and G.CV.nameplateOverlapH == "1.05",
       (G.CV.nameplateOverlapV, G.CV.nameplateOverlapH))
 check("...the game's invisible plates sized to ours: an even stack, and a click lands on the bar you meant",
-      G.PSIZE[1] == 138 and G.PSIZE[2] == 44, list(G.PSIZE.values()))
+      G.PSIZE[1] == 138 and G.PSIZE[2] == 72, list(G.PSIZE.values()))
 L.eval("function() NamePlateDriverFrame = NamePlateDriverFrame end")()
 ns.db.hbPlates = False
 ns.RefreshAll()

@@ -105,6 +105,31 @@ d._scripts.OnUpdate(d, 0.05)  # (our own slide stays out of it - the game smooth
 check("...our own slide leaves it alone (no error)", is_secret(d.hp._value) and d.hp._value.v == 15)
 ok = L.eval("function(ns) return pcall(ns.ThreatPlatesDebug) end")(ns)
 check("/hb plates debug copes with hidden figures", ok is True or (isinstance(ok, tuple) and ok[0]), ok)
+# no debuff frame on the game's plate, and your debuff hidden in its parts: our own row shows it
+L.execute("""
+MOCK.auras = { nameplate1 = { { icon = MakeSecret(136207), applications = MakeSecret(3), duration = MakeSecret(15),
+                                expirationTime = MakeSecret(1010) } } }
+C_UnitAuras = C_UnitAuras or {}
+C_UnitAuras.GetAuraDataByIndex = function(unit, i) return MOCK.auras[unit] and MOCK.auras[unit][i] end
+""")
+G.MOCK.printed = L.table()
+fire("UNIT_AURA", "nameplate1")
+plate_errors = [m for m in G.MOCK.printed.values() if "plates" in str(m)]
+icons = [b for b in d.debuffs.icons.values() if b._shown]
+check("a hidden debuff shows in our own row, with no errors",
+      d.debuffs._shown and len(icons) == 1 and not plate_errors and not list(G.MOCK.errors.values()),
+      (d.debuffs._shown, len(icons), plate_errors, list(G.MOCK.errors.values())))
+check("...its hidden icon straight onto the icon (no stack count or timer it can't read)",
+      is_secret(icons[0].tex._texture if icons else None) and icons[0].count._text == "", icons and icons[0].tex._texture)
+L.execute("""
+UnitExists = function(u) return u == "target" end
+UnitIsUnit = function(a, b) return (a == "target" and b == "nameplate1") or (a == "nameplate1" and b == "target") end
+""")
+G.MOCK.printed = L.table()
+ok = L.eval("function(ns) return pcall(ns.ThreatPlatesDebug) end")(ns)
+said = " ".join(str(m) for m in G.MOCK.printed.values())
+check("/hb plates debug says how many of your debuffs the game lists, and the last error",
+      "debuffs: the game lists 1 of yours" in said and "last error on a plate: none" in said, said[-600:])
 
 print()
 print("FAILED:" if fails else "ALL PASSED", fails)
