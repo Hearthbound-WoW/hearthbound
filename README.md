@@ -110,7 +110,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 
 ## Installation
 
-1. Open the [latest release](https://github.com/danw1986/wow-forever-hearthbound/releases/latest)
+1. Open the [latest release](https://github.com/Hearthbound-WoW/hearthbound/releases/latest)
    and download `Hearthbound-<version>.zip` (not "Source code").
 2. Unzip it into:
 
