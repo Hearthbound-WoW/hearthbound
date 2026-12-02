@@ -12,8 +12,8 @@ local ADDON_NAME, ns = ...
 --     it (or about to pull it off someone), green - it's on someone else
 --   the cast bar under that: the spell's icon and name (gold - you can interrupt it)
 --   your target: a gold border and glow; the other plates dim a little
---   the raid marker left of the bar, over everything; your debuffs right of the bar (after
---   the threat %) - clear of the level and name, and of the plate above when they stack
+--   the raid marker left of the bar, over everything; your debuffs in a row above the name
+--   line - clear of the level and name, with room left for them when plates stack
 --   stacking (a setting): when a lot of mobs are pulled their plates stack, a small
 --     gap apart, instead of piling up - click one to target it (the game's own stacking)
 -- With it off, the game's plates stay, with just the threat bar under them.
@@ -47,8 +47,8 @@ local REACTION = {
 }
 -- sizes of our plate (set in Settings - see Sizes; these are the defaults)
 local W, HP_H = 130, 16
-local HIT_W, HIT_H = W + 8, 44 -- the game's (invisible) enemy plate, sized to ours: what a click lands on,
-                               -- and what stacked plates are spaced by (name line, bar and cast bar)
+local HIT_W, HIT_H = W + 8, 72 -- the game's (invisible) enemy plate, sized to ours: what a click lands on,
+                               -- and what stacked plates are spaced by (debuffs, name line, bar and cast bar)
 -- the fonts the plates can use besides the addon's own (Settings)
 local PLATE_FONTS = { game = "Fonts\\FRIZQT__.TTF", narrow = "Fonts\\ARIALN.TTF", skurri = "Fonts\\skurri.ttf",
                       morpheus = "Fonts\\MORPHEUS.TTF" }
@@ -58,6 +58,7 @@ local SMOOTH = 8                -- how fast the health bar slides to the new val
 local TRAIL_WAIT = 0.25         -- how long the "just lost" chunk waits before draining
 local TRAIL_SPEED = 1.6         -- how fast it drains (a share of the bar per second)
 local ICON_W, ICON_H = 20, 14 -- one of your debuffs
+local DEBUFF_ROOM = 28 -- the row of debuffs above the name (the game's icons are 25 tall): room for it when plates stack
 local MAX_DEBUFFS = 6
 local TICK = 0.25            -- seconds between threat checks in combat
 local DIM = 0.7              -- other plates, while you have a target
@@ -84,10 +85,36 @@ local function Raw(fn, ...)
     if ok then return a, b, c end
 end
 
+-- Some of the game's frames are "restricted" or secret in parts (their size, where they hang,
+-- whether they show): asking can fail, and comparing a hidden answer is an error. So: ask,
+-- and a hidden or failed answer is nil.
+local function Ask(obj, method, ...)
+    local fn = obj and obj[method]
+    if not fn then return nil end
+    local ok, v = pcall(fn, obj, ...)
+    if not ok or Secret(v) then return nil end
+    return v
+end
+
+-- where a frame hangs, to put it back later (none, where the game won't say)
+local function Points(f)
+    local points = {}
+    local n = Ask(f, "GetNumPoints")
+    for i = 1, type(n) == "number" and n or 0 do
+        local p = { pcall(f.GetPoint, f, i) }
+        if table.remove(p, 1) then points[#points + 1] = p end
+    end
+    return points
+end
+
 -- run one part of a plate's update; a failure in it doesn't stop the others
+local lastError -- the last thing that went wrong on a plate (for /hb plates debug)
 local function Try(fn, ...)
     local ok, err = pcall(fn, ...)
-    if not ok and ns.db and ns.db.debugPlates then ns.Print("|cff999999plates|r " .. tostring(err)) end
+    if not ok then
+        lastError = tostring(err)
+        if ns.db and ns.db.debugPlates then ns.Print("|cff999999plates|r " .. lastError) end
+    end
     return ok
 end
 
@@ -143,7 +170,7 @@ end
 local function Sizes()
     W, HP_H = Setting("plateWidth", 60, 260, 130), Setting("plateHeight", 6, 40, 16)
     HIT_W = W + 8
-    HIT_H = 28 + HP_H + math.max(0, Setting("plateNameSize", 6, 20, 9) - 9) -- (44 as it comes)
+    HIT_H = 28 + HP_H + math.max(0, Setting("plateNameSize", 6, 20, 9) - 9) + DEBUFF_ROOM -- (72 as it comes)
 end
 
 local function PlateFont(fs, size)
@@ -423,10 +450,11 @@ local function Build(plate)
         local share = (now - self.starts) / math.max(1, self.ends - self.starts)
         self:SetValue(self.channel and (1 - share) or share)
     end)
-    -- your debuffs, right of the bar (see PlaceDebuffs)
+    -- your debuffs, above the name line (see PlaceDebuffs)
     d.debuffs = CreateFrame("Frame", nil, d)
     d.debuffs:SetSize(1, ICON_H)
-    d.debuffs:SetPoint("LEFT", d, "RIGHT", 4, 0)
+    d.debuffs:SetPoint("BOTTOMLEFT", d, "TOPLEFT", 0, 18)
+    d.debuffs:SetFrameLevel(base + 8)
     d.debuffs.icons = {}
     -- the health bar slides to its new value; the lost chunk drains after a moment
     d.shown, d.goal, d.trailAt = 1, 1, 0
@@ -457,6 +485,7 @@ local function Layout(d)
     local key = format("%d %d %d %d %s %s", W, HP_H, nameSize, hpSize, tostring(ns.db and ns.db.plateFont), tostring(ns.FONT))
     if d.layout == key then return end
     d.layout = key
+    d.nameSize = nameSize
     d:SetSize(W, HP_H)
     d.sheen:SetHeight(HP_H / 2)
     d.cast.text:SetWidth(math.max(10, W - 8))
@@ -659,8 +688,7 @@ local function AdoptRaid(plate, d)
     if not f then return false end
     if d then
         if not f.hbHome then
-            f.hbHome = { parent = f:GetParent(), points = {}, w = f.GetWidth and f:GetWidth(), h = f.GetHeight and f:GetHeight() }
-            for i = 1, (f.GetNumPoints and f:GetNumPoints() or 0) do f.hbHome.points[i] = { f:GetPoint(i) } end
+            f.hbHome = { parent = f:GetParent(), points = Points(f), w = Ask(f, "GetWidth"), h = Ask(f, "GetHeight") }
         end
         if not f.hbRaidHooked and hooksecurefunc then
             f.hbRaidHooked = true
@@ -687,7 +715,7 @@ local function AdoptRaid(plate, d)
         if f.SetIgnoreParentAlpha then pcall(f.SetIgnoreParentAlpha, f, false) end
         if f:GetParent() ~= home.parent then f:SetParent(home.parent) end
         f:ClearAllPoints()
-        for _, p in ipairs(home.points) do f:SetPoint(unpack(p)) end
+        for _, p in ipairs(home.points) do pcall(f.SetPoint, f, unpack(p)) end
         if home.w and home.h and f.SetSize then f:SetSize(home.w, home.h) end
         f.hbHome = nil
     end
@@ -814,8 +842,12 @@ local function FillDebuffs(row, list)
 end
 
 ---------------------------------------------------------------------------
--- The game's own nameplate debuffs, on our plate: exactly what the original
--- plates show (the game keeps them up to date), moved above our name
+-- The game's own nameplate debuffs, on our plate: exactly what the original plates show
+-- (icons, timers and stacks - the game keeps them up to date), above our level and name.
+-- The frame that holds them moves onto our plate; the row of icons in it hangs from the
+-- game's own name text (behind our level and name), so that's hung above ours instead.
+-- Never ask these frames where they hang or how big they are: the client won't have nameplate
+-- parts measured by addons, and that's an error. Moving them is fine.
 ---------------------------------------------------------------------------
 local function GameAuras(plate)
     local uf = GameFrame(plate)
@@ -826,104 +858,100 @@ local function GameAuras(plate)
     end
 end
 
--- Where the debuffs go on our plate: right of the bar, after the threat % when it shows.
--- Not above it: the game lays its debuffs on top of the bar (over our level and name), and
--- stacked plates sit too close for a row above the name - the plate above covers it.
-local AURA_LISTS = { "DebuffListFrame", "CrowdControlListFrame", "BuffListFrame" }
-
-local function AuraSpot(d)
-    local t = d.threat and d.threat.text
-    if t and t:IsShown() and d.threat:IsShown() then return t end
-    return d
+local function AboveName(d)
+    return 3 + (d.nameSize or 9) + 6 -- (the name line's gap, its height, then a gap: the icons have a soft edge)
 end
 
-local function Points(f)
-    local points = {}
-    for i = 1, (f.GetNumPoints and f:GetNumPoints() or 0) do points[i] = { f:GetPoint(i) } end
-    return points
+local function ListOf(f, key)
+    local c = f[key]
+    return type(c) == "table" and c.SetPoint and c.ClearAllPoints and c or nil
 end
 
--- the game's debuffs, beside our bar: the frame that holds them and, when the game hangs its
--- lists off something else (its own health bar), each list, one after the other
-local function PlaceAuras(f, d)
-    f.hbPlacing = true
+-- the row of debuffs above our name, from the bar's left edge; stuns and the like (a row of
+-- their own) straight after it
+local function Hang(f, d)
     f:ClearAllPoints()
-    f:SetPoint("LEFT", AuraSpot(d), "RIGHT", 4, 0)
-    local prev
-    for _, key in ipairs(AURA_LISTS) do
-        local c = f[key]
-        if type(c) == "table" and c.GetPoint and c.SetPoint and c.ClearAllPoints then
-            local _, to = c:GetPoint(1)
-            if c.hbHome or (to ~= nil and to ~= f) then
-                c.hbHome = c.hbHome or Points(c)
-                c:ClearAllPoints()
-                if prev then c:SetPoint("LEFT", prev, "RIGHT", 3, 0) else c:SetPoint("LEFT", f, "LEFT", 0, 0) end
-            end
-            if c:IsShown() then prev = c end
+    f:SetAllPoints(d)
+    local row, control = ListOf(f, "DebuffListFrame"), ListOf(f, "CrowdControlListFrame")
+    if row then
+        row:ClearAllPoints()
+        row:SetPoint("BOTTOMLEFT", d, "TOPLEFT", 0, AboveName(d))
+    end
+    if control then
+        control:ClearAllPoints()
+        if row and Ask(row, "IsShown") then
+            control:SetPoint("BOTTOMLEFT", row, "BOTTOMRIGHT", 2, 0)
+        else
+            control:SetPoint("BOTTOMLEFT", d, "TOPLEFT", 0, AboveName(d))
         end
     end
-    f.hbPlacing = false
 end
 
--- the game moves them back now and then (a new target, new debuffs): back beside our bar
+local function PlaceAuras(f, d)
+    f.hbPlacing = true
+    local ok = Try(Hang, f, d)
+    f.hbPlacing = false
+    return ok
+end
+
+-- the game hangs the rows on its own plate again now and then: back above our name
 local function KeepPlaced(f)
     if f.hbKeep or not hooksecurefunc then return end
     f.hbKeep = true
     local function Again()
         if f.hbOn and not f.hbPlacing then PlaceAuras(f, f.hbOn) end
     end
-    hooksecurefunc(f, "SetPoint", Again)
-    for _, key in ipairs(AURA_LISTS) do
-        local c = f[key]
-        if type(c) == "table" and c.SetPoint then hooksecurefunc(c, "SetPoint", Again) end
+    for _, key in ipairs({ "DebuffListFrame", "CrowdControlListFrame" }) do
+        local c = ListOf(f, key)
+        if c then hooksecurefunc(c, "SetPoint", Again) end
     end
 end
 
--- onto our plate (d), or back to the game's (d nil)
+-- back on the game's plate, hung the way the game hangs them
+local function HandBack(f)
+    local uf = f.hbHome
+    f.hbOn = nil
+    if not uf then return end
+    f.hbHome = nil
+    f:SetParent(uf)
+    f:ClearAllPoints()
+    f:SetAllPoints(uf)
+    local bars = type(uf.HealthBarsContainer) == "table" and uf.HealthBarsContainer or uf.healthBar or uf
+    local row, control = ListOf(f, "DebuffListFrame"), ListOf(f, "CrowdControlListFrame")
+    if row then
+        row:ClearAllPoints()
+        row:SetPoint("LEFT", bars, "LEFT", 0, 0)
+        row:SetPoint("BOTTOM", uf.name or bars, "TOP", 0, tonumber(GetCVar and Safe(GetCVar, "nameplateDebuffPadding")) or 0)
+    end
+    if control then
+        control:ClearAllPoints()
+        control:SetPoint("LEFT", bars, "RIGHT", 5, 0)
+    end
+end
+
+-- onto our plate (d), or back to the game's (d nil). True when they're on our plate.
 local function MoveAuras(plate, d)
     local f = GameAuras(plate)
     if not f then return false end
-    if d then
-        if not f.hbHome then
-            -- remember where the game had it, to put it back
-            f.hbHome = { parent = f:GetParent(), points = Points(f) }
-        end
-        if f:GetParent() ~= d then f:SetParent(d) end
-        f.hbOn = d
-        PlaceAuras(f, d)
-        KeepPlaced(f)
-        f:SetAlpha(1)
-        if f.SetFrameLevel and d.frame.GetFrameLevel then f:SetFrameLevel(d.frame:GetFrameLevel() + 2) end
-        f:Show()
-        return true
+    if not d then
+        HandBack(f)
+        return false
     end
-    f.hbOn = nil
-    local home = f.hbHome
-    if home then
-        f.hbPlacing = true
-        f:SetParent(home.parent)
-        f:ClearAllPoints()
-        for _, p in ipairs(home.points) do f:SetPoint(unpack(p)) end
-        for _, key in ipairs(AURA_LISTS) do
-            local c = f[key]
-            if type(c) == "table" and c.hbHome then
-                c:ClearAllPoints()
-                for _, p in ipairs(c.hbHome) do c:SetPoint(unpack(p)) end
-                c.hbHome = nil
-            end
-        end
-        f.hbPlacing = false
-        f.hbHome = nil
-    end
-    return true
+    f.hbHome = f.hbHome or GameFrame(plate)
+    if f:GetParent() ~= d then f:SetParent(d) end
+    f.hbOn = d
+    local ok = PlaceAuras(f, d)
+    KeepPlaced(f)
+    f:SetAlpha(1)
+    if f.SetFrameLevel and d.frame.GetFrameLevel then f:SetFrameLevel(d.frame:GetFrameLevel() + 2) end
+    f:Show()
+    return ok
 end
 
--- after the threat % comes or goes: the debuffs follow it
-local function PlaceDebuffs(plate, d)
-    local f = GameAuras(plate)
-    if f and f.hbOn == d then PlaceAuras(f, d) end
+-- our own row (a client without the game's), in the same place
+local function PlaceDebuffs(d)
     d.debuffs:ClearAllPoints()
-    d.debuffs:SetPoint("LEFT", AuraSpot(d), "RIGHT", 4, 0)
+    d.debuffs:SetPoint("BOTTOMLEFT", d, "TOPLEFT", 0, AboveName(d))
 end
 
 ---------------------------------------------------------------------------
@@ -1022,18 +1050,21 @@ local function Update(unit, what)
             Try(Health, d, unit, what == "new")
             Try(Names, d, unit)
             Try(Target, d, unit)
-            Try(function()
-                if MoveAuras(plate, d) then
-                    d.debuffs:Hide() -- the game's own debuffs are on the plate instead
-                else
+            -- your debuffs: the game's own, on our plate - ours only where that can't be done
+            local onOurs = false
+            Try(function() onOurs = MoveAuras(plate, d) end)
+            if onOurs then
+                d.debuffs:Hide()
+            else
+                Try(function()
                     FillDebuffs(d.debuffs, Safe(UnitCanAttack, "player", unit) == true and MyDebuffs(unit) or {})
-                end
-            end)
+                end)
+            end
             Try(Raid, d, unit)
         end
         d.status = status
         PaintThreat(d.threat, status, pct)
-        Try(PlaceDebuffs, plate, d)
+        Try(PlaceDebuffs, d)
         -- the health bar in the threat colour; its own colour back once the fight's over
         if status and On("threatHealth") then
             local c = COLOURS[status]
@@ -1419,22 +1450,18 @@ function ns.ThreatPlatesDebug()
         local mark = GetRaidTargetIndex and Raw(GetRaidTargetIndex, unit or "target")
         P(format("raid marker: the game says %s; shown %s; the game's own marker icon %s", Show(mark), Show(d.raidSource),
             GameRaidFrame(plate) and "found" or "not found"))
-        -- the debuffs: the game's frame for them, and where it and its lists hang
-        local f = GameAuras(plate)
-        local function Where(x)
-            local point, to, rel = x:GetPoint(1)
-            local name = to == nil and "nothing" or to == d and "our bar" or to == f and "their frame"
-                or to == (d.threat and d.threat.text) and "the threat %" or (to.GetName and to:GetName()) or "another frame"
-            return format("%s to %s's %s", tostring(point), name, tostring(rel))
-        end
-        local lists = {}
-        for _, key in ipairs(AURA_LISTS) do
-            local c = f and f[key]
-            if type(c) == "table" and c.GetPoint then lists[#lists + 1] = key .. " " .. Where(c) .. (c:IsShown() and "" or " (hidden)") end
-        end
-        P(format("debuffs: the game's frame %s%s%s", f and (f.hbOn == d and "on our plate, " or "with the game's plate, ") or "not found",
-            f and Where(f) or "", #lists > 0 and ("; " .. table.concat(lists, "; ")) or ""))
+        -- the debuffs: the game's frame for them, how many icons it shows, and how many the game lists
+        local okDebuffs, why = pcall(function()
+            local f = GameAuras(plate)
+            local pool = f and f.auraItemFramePool
+            P(format("debuffs: the game lists %d of yours on it; its debuff frame is %s, showing %s icon(s); our own row %s",
+                #(unit and MyDebuffs(unit) or {}),
+                not f and "not found" or (f.hbOn == d and f:GetParent() == d and "on our plate" or "still on its own plate"),
+                Show(type(pool) == "table" and Ask(pool, "GetNumActive") or "?"), Ask(d.debuffs, "IsShown") and "showing" or "not used"))
+        end)
+        if not okDebuffs then P("debuffs: couldn't look - " .. tostring(why)) end
     end
+    P("last error on a plate: " .. (lastError or "none"))
 end
 
 -- /hb plates markers: the raid marker on every plate - what the game says, what's shown

@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.7", items = {
+        { "Your debuffs are back on nameplates",
+          "Serpent Sting, Hunter's Mark and the rest had stopped showing on enemies' nameplates since 0.14.5. They're back, with their timers and stacks - in a row above the enemy's level and name now, so they no longer cover them.",
+          settings = "plates" },
+    } },
     { version = "0.14.6", items = {
         { "Boss pictures, for real this time",
           "The dungeon run window and the dungeon timer were keeping their notes in the same place and tripping each other up - so the run window could miss you going in, keep an old run, and show no pictures. They're apart now, and a run from before picks up its bosses' pictures (with what you'd killed still crossed off).",
