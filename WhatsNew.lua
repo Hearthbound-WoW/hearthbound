@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.8", items = {
+        { "Dungeon journal and settings, from the guide",
+          "Two buttons along the bottom of the guide window open the dungeon journal and Hearthbound's settings. Click again to close them.",
+          settings = "guide" },
+    } },
     { version = "0.14.7", items = {
         { "Your debuffs are back on nameplates",
           "Serpent Sting, Hunter's Mark and the rest had stopped showing on enemies' nameplates since 0.14.5. They're back, with their timers and stacks - in a row above the enemy's level and name now, so they no longer cover them.",

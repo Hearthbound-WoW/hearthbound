@@ -30,6 +30,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Detours, "on the way" quests near your route, quest log tidy-up, and a guide
   that learns from your play
 - Guide panel with every zone and section of the route
+- Dungeon journal and Settings buttons along the bottom of the guide window
 - Quests that are new in WoW Forever are marked NEW, and each zone shows how many it has
 - Dungeon runs built into the route: it picks up a dungeon's quests as you pass
   their givers, sends you in at the right level, then hands them in. Leave out
@@ -183,4 +184,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.14.7
+0.14.8
