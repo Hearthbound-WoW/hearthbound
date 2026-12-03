@@ -105,6 +105,28 @@ print(card_at_login)
 if 'goal:' not in card_at_login:
     fails.append('guide card not drawn at login')
 
+# the bottom of the guide window: the dungeon journal and the settings, in both layouts
+links = L.eval("""function(ns)
+    local out = {}
+    for _, listLayout in ipairs({ false, true }) do
+        ns.db.guideListLayout = listLayout
+        ns.GuideRefresh()
+        for _, b in ipairs(HearthboundGuideFrame.links) do
+            if not b:IsVisible() then out[#out + 1] = "hidden" end
+            b._scripts.OnClick(b)
+            out[#out + 1] = b.text._text .. "=" .. tostring(ns.ShellCurrent())
+            b._scripts.OnClick(b)
+            out[#out + 1] = tostring(ns.ShellCurrent())
+        end
+    end
+    ns.db.guideListLayout = false
+    ns.GuideRefresh()
+    return table.concat(out, " ")
+end""")(ns)
+print("guide links:", links)
+if links != " ".join(["Dungeon journal=dungeons nil Settings=settings nil"] * 2):
+    fails.append("guide links: " + links)
+
 sections = ["guide", "quests", "dungeons", "cards", "character", "achievements", "settings"]
 run = L.eval("""function(ns, key, sub)
     local ok, err = pcall(ns.ShellOpen, key, sub)

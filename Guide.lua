@@ -2988,7 +2988,7 @@ local function BuildWindow()
     for i, b in ipairs(buttons) do
         local btn = ns.CreateButton(frame, b[1], w, 18, b[2])
         ns.SetFont(btn.text, 10, "")
-        btn:SetPoint("BOTTOMLEFT", 8 + (i - 1) * (w + gap), 7)
+        btn:SetPoint("BOTTOMLEFT", 8 + (i - 1) * (w + gap), K.LINKS_H + 6)
         btn:HookScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText(b[3], 1, 1, 1)
@@ -3002,6 +3002,7 @@ local function BuildWindow()
     -- the list layout's fixed parts (the card layout hides them), and the card layout
     frame.oldStatic = { title, counter, close, frame.compact, header, headerButton, holdText, progress }
     K.BuildCard()
+    K.BuildLinks()
 
     -- mouse wheel: look up and down the route
     frame:EnableMouseWheel(true)
@@ -3400,7 +3401,7 @@ function Refresh()
     else
         frame.hint:Hide()
     end
-    frame:SetHeight(y + 30)
+    frame:SetHeight(y + 30 + K.LINKS_H)
 end
 
 ---------------------------------------------------------------------------
@@ -3486,6 +3487,49 @@ function K.TextButton(parent, label, size, onClick, title, tip)
         b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     end
     return b
+end
+
+-- the bottom of the window, in both layouts: the dungeon journal and the settings
+K.LINKS_H = 25
+K.LINKS = {
+    { "Dungeon journal", "dungeons", "Interface\\GossipFrame\\BattleMasterGossipIcon",
+      "Every dungeon's quests, bosses and loot. Click again to close it." },
+    { "Settings", "settings", "Interface\\Buttons\\UI-OptionsButton", "All of Hearthbound's settings. Click again to close them." },
+}
+function K.BuildLinks()
+    local bar = CreateFrame("Frame", nil, frame)
+    bar:SetPoint("BOTTOMLEFT", 1, 1)
+    bar:SetPoint("BOTTOMRIGHT", -1, 1)
+    bar:SetHeight(K.LINKS_H - 1)
+    local function Rule()
+        local t = bar:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(1, 1, 1, 0.08)
+        return t
+    end
+    local top = Rule()
+    top:SetHeight(1)
+    top:SetPoint("TOPLEFT")
+    top:SetPoint("TOPRIGHT")
+    local w = (WIDTH - 2) / #K.LINKS
+    frame.links = {}
+    for i, l in ipairs(K.LINKS) do
+        local b = K.TextButton(bar, l[1], 11, function() ns.ToggleOptions(l[2], true) end, l[1], l[4])
+        b:SetSize(w, K.LINKS_H - 2)
+        b:SetPoint("BOTTOMLEFT", (i - 1) * w, 0)
+        b.text:ClearAllPoints()
+        b.text:SetPoint("CENTER", 9, 0) -- (the icon and the words are centred together)
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(14, 14)
+        b.icon:SetPoint("RIGHT", b.text, "LEFT", -5, 0)
+        b.icon:SetTexture(l[3])
+        if i > 1 then
+            local side = Rule()
+            side:SetWidth(1)
+            side:SetPoint("TOPLEFT", bar, "TOPLEFT", (i - 1) * w, -5)
+            side:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", (i - 1) * w, 4)
+        end
+        frame.links[i] = b
+    end
 end
 
 -- the places in the step's section (steps sharing a place are one; otherwise each step):
@@ -3880,7 +3924,7 @@ function K.RefreshCard()
         cv.pct:Hide()
         cv.bar:Hide()
     end
-    frame:SetHeight(y + 8)
+    frame:SetHeight(y + 8 + K.LINKS_H)
 end
 
 ---------------------------------------------------------------------------
