@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.9", items = {
+        { "See what enemies are casting",
+          "The cast bar under each enemy's nameplate works now: the spell's icon and name, filling as they cast and draining as they channel. Gold - you can interrupt it; grey - you can't.",
+          settings = "plates" },
+    } },
     { version = "0.14.8", items = {
         { "Dungeon journal and settings, from the guide",
           "Two buttons along the bottom of the guide window open the dungeon journal and Hearthbound's settings. Click again to close them.",
