@@ -10,7 +10,7 @@ local ADDON_NAME, ns = ...
 --     In a fight it takes the threat colour (a setting), so aggro shows at a glance
 --   the threat bar under it, in a fight: red - you have aggro, yellow - you're losing
 --     it (or about to pull it off someone), green - it's on someone else
---   the cast bar under that: the spell's icon and name (gold - you can interrupt it)
+--   the cast bar under that: the spell's icon and name (gold - you can interrupt it, grey - you can't)
 --   your target: a gold border and glow; the other plates dim a little
 --   the raid marker left of the bar, over everything; your debuffs in a row above the name
 --   line - clear of the level and name, with room left for them when plates stack
@@ -53,7 +53,7 @@ local HIT_W, HIT_H = W + 8, 72 -- the game's (invisible) enemy plate, sized to o
 local PLATE_FONTS = { game = "Fonts\\FRIZQT__.TTF", narrow = "Fonts\\ARIALN.TTF", skurri = "Fonts\\skurri.ttf",
                       morpheus = "Fonts\\MORPHEUS.TTF" }
 local RAID_SIZE = 20
-local THREAT_H, CAST_H = 2, 8   -- (the threat line runs along the bottom of the health bar)
+local THREAT_H, CAST_H = 2, 10  -- (the threat line runs along the bottom of the health bar)
 local SMOOTH = 8                -- how fast the health bar slides to the new value (per second)
 local TRAIL_WAIT = 0.25         -- how long the "just lost" chunk waits before draining
 local TRAIL_SPEED = 1.6         -- how fast it drains (a share of the bar per second)
@@ -434,14 +434,28 @@ local function Build(plate)
     d.cast.icon:SetSize(CAST_H + 4, CAST_H + 4)
     d.cast.icon:SetPoint("RIGHT", d.cast, "LEFT", -3, 0)
     d.cast.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    d.cast.text = Text(d.cast, 7)
+    d.cast.text = Text(d.cast, 8)
     d.cast.text:SetPoint("CENTER", d.cast, "CENTER", 0, 0)
     d.cast.text:SetWidth(W - 8)
     d.cast.text:SetWordWrap(false)
     d.cast:Hide()
-    d.cast:SetScript("OnUpdate", function(self)
-        if not self.ends then return end
+    d.cast:SetScript("OnUpdate", function(self, dt)
         local now = GetTime() * 1000
+        if self.hidden then
+            -- (its times are hidden from addons: the game moves the bar - or, between its hidden
+            -- start and end, the clock does - and the game says now and then if it's still casting)
+            if self.hidden == "clock" then self:SetValue(now) end
+            self.checked = (self.checked or 0) + (dt or 0)
+            if self.checked >= 0.2 then
+                self.checked = 0
+                if not (d.unit and ns.PlateCasting(d.unit)) then
+                    self.hidden = nil
+                    self:Hide()
+                end
+            end
+            return
+        end
+        if not self.ends then return end
         if now >= self.ends then
             self.ends = nil
             self:Hide()
@@ -494,11 +508,8 @@ local function Layout(d)
     PlateFont(d.hpNum, hpSize)
     PlateFont(d.hpText, hpSize)
     PlateFont(d.threat.text, math.max(6, nameSize - 1))
-    PlateFont(d.cast.text, math.max(6, nameSize - 2))
+    PlateFont(d.cast.text, math.max(6, nameSize - 1))
 end
-
--- (the cast bar sits under the health bar; the threat line is inside it now)
-local function PlaceCast() end
 
 local DIFFICULTY = { impossible = "ff4040", hard = "ff8040", normal = "ffd200", easy = "40c040", trivial = "808080" }
 
@@ -627,26 +638,74 @@ local function Colour(d, unit)
     d.hp:SetStatusBarColor(unpack(Safe(UnitCanAttack, "player", unit) == true and REACTION.hostile or REACTION.friendly))
 end
 
-local function Cast(d, unit)
-    local name, _, icon, starts, ends, _, _, notInterruptible = nil, nil, nil, nil, nil, nil, nil, nil
-    local channel = false
-    if UnitCastingInfo then name, _, icon, starts, ends, _, _, notInterruptible = Safe(UnitCastingInfo, unit) end
-    if not name and UnitChannelInfo then
-        name, _, icon, starts, ends, _, notInterruptible = Safe(UnitChannelInfo, unit)
-        channel = name ~= nil
+-- What an enemy is casting or channelling. The client hides the spell and its times from addons
+-- for most enemies: they're handed on as they are, only ever asked whether they're there.
+local function Told(v) return Secret(v) or v ~= nil end
+
+local function Casting(unit)
+    if UnitCastingInfo then
+        local ok, name, _, icon, starts, ends, _, _, shielded = pcall(UnitCastingInfo, unit)
+        if ok and Told(name) then return true, name, icon, starts, ends, shielded, false end
     end
-    if not (name and starts and ends) then
-        d.cast.ends = nil
-        d.cast:Hide()
+    if UnitChannelInfo then
+        local ok, name, _, icon, starts, ends, _, shielded = pcall(UnitChannelInfo, unit)
+        if ok and Told(name) then return true, name, icon, starts, ends, shielded, true end
+    end
+    return false
+end
+ns.PlateCasting = Casting
+
+-- hidden times: the game runs the bar itself (a cast fills, a channel drains); failing that the
+-- bar goes from the hidden start to the hidden end, and the clock fills it
+local function RunHidden(bar, unit, starts, ends, channel)
+    local duration = channel and UnitChannelDuration or UnitCastingDuration
+    local way = Enum and Enum.StatusBarTimerDirection
+    if duration and way and bar.SetTimerDuration and pcall(function()
+        bar:SetTimerDuration(duration(unit), Enum.StatusBarInterpolation.Immediate, channel and way.RemainingTime or way.ElapsedTime)
+    end) then return "game" end
+    bar:SetMinMaxValues(starts, ends)
+    bar:SetValue(GetTime() * 1000)
+    return "clock"
+end
+
+-- gold: you can interrupt it; grey: you can't
+local SHIELDED = { 0.55, 0.55, 0.58 }
+local function CastColour(bar, shielded)
+    local gold = ns.color.gold
+    if Secret(shielded) then
+        bar:SetStatusBarColor(gold[1], gold[2], gold[3])
+        -- (which it is, is hidden: the game picks between the two)
+        pcall(function()
+            bar:GetStatusBarTexture():SetVertexColorFromBoolean(shielded,
+                CreateColor(SHIELDED[1], SHIELDED[2], SHIELDED[3], 1), CreateColor(gold[1], gold[2], gold[3], 1))
+        end)
         return
     end
-    d.cast.starts, d.cast.ends, d.cast.channel = starts, ends, channel
-    local c = notInterruptible and { 0.55, 0.55, 0.58 } or ns.color.gold
-    d.cast:SetStatusBarColor(c[1], c[2], c[3])
-    d.cast.icon:SetTexture(icon)
-    d.cast.text:SetText(name)
-    PlaceCast(d)
-    d.cast:Show()
+    local c = shielded and SHIELDED or gold
+    bar:SetStatusBarColor(c[1], c[2], c[3])
+end
+
+local function Cast(d, unit)
+    local bar = d.cast
+    local casting, name, icon, starts, ends, shielded, channel = Casting(unit)
+    bar.ends, bar.hidden = nil, nil
+    if not casting then
+        bar:Hide()
+        return
+    end
+    if Secret(starts) or Secret(ends) then
+        bar.hidden, bar.checked = RunHidden(bar, unit, starts, ends, channel), 0
+    elseif starts and ends then
+        bar:SetMinMaxValues(0, 1)
+        bar.starts, bar.ends, bar.channel = starts, ends, channel
+    else
+        bar:Hide()
+        return
+    end
+    CastColour(bar, shielded)
+    bar.icon:SetTexture(icon)
+    bar.text:SetText(name)
+    bar:Show()
 end
 
 -- The raid marker: the game's own, always. It stays on the game's plate, and the game
@@ -1061,6 +1120,7 @@ local function Update(unit, what)
                 end)
             end
             Try(Raid, d, unit)
+            Try(Cast, d, unit) -- (already casting when its plate came up, say)
         end
         d.status = status
         PaintThreat(d.threat, status, pct)
@@ -1450,6 +1510,11 @@ function ns.ThreatPlatesDebug()
         local mark = GetRaidTargetIndex and Raw(GetRaidTargetIndex, unit or "target")
         P(format("raid marker: the game says %s; shown %s; the game's own marker icon %s", Show(mark), Show(d.raidSource),
             GameRaidFrame(plate) and "found" or "not found"))
+        -- the cast bar: is it casting, are its times hidden, and what runs our bar
+        local casting, spell, _, starts, _, _, channel = Casting(unit or "target")
+        P(format("cast bar: %s; ours %s%s", not casting and "it isn't casting"
+                or format("%s %s (its times %s)", channel and "channelling" or "casting", Show(spell), Secret(starts) and "hidden" or "known"),
+            Ask(d.cast, "IsShown") and "showing" or "not showing", d.cast.hidden and (", run by the " .. d.cast.hidden) or ""))
         -- the debuffs: the game's frame for them, how many icons it shows, and how many the game lists
         local okDebuffs, why = pcall(function()
             local f = GameAuras(plate)
@@ -1555,7 +1620,7 @@ table.insert(ns.inits, function()
         if not plate then return end
         unitOf[plate] = nil
         if plate.hb then
-            plate.hb.cast.ends = nil
+            plate.hb.cast.ends, plate.hb.cast.hidden = nil, nil
             plate.hb.cast:Hide()
             plate.hb.threat.pulse:Stop()
             Try(MoveAuras, plate, nil)
@@ -1581,8 +1646,13 @@ table.insert(ns.inits, function()
     end
     for _, e in ipairs({ "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED", "UNIT_SPELLCAST_INTERRUPTED",
                          "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
-                         "UNIT_SPELLCAST_CHANNEL_UPDATE" }) do
-        ns.On(e, OnUnit(function(d, unit) Try(Cast, d, unit) end))
+                         "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE" }) do
+        local one = OnUnit(function(d, unit) Try(Cast, d, unit) end)
+        ns.On(e, function(event, unit)
+            if not Secret(unit) then return one(event, unit) end
+            -- (who's casting is hidden: a look at every plate)
+            EachPlate(function(u, plate) if plate.hb and plate.hb:IsShown() and Styled() then Try(Cast, plate.hb, u) end end)
+        end)
     end
     ns.On("UNIT_AURA", function(_, unit) if unit and unit:find("^nameplate") then Update(unit) end end)
     -- a marker placed or taken off: now, and again a moment later (the game may only have

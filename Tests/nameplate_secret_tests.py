@@ -105,6 +105,78 @@ d._scripts.OnUpdate(d, 0.05)  # (our own slide stays out of it - the game smooth
 check("...our own slide leaves it alone (no error)", is_secret(d.hp._value) and d.hp._value.v == 15)
 ok = L.eval("function(ns) return pcall(ns.ThreatPlatesDebug) end")(ns)
 check("/hb plates debug copes with hidden figures", ok is True or (isinstance(ok, tuple) and ok[0]), ok)
+# casting, with the spell and its times hidden: the cast bar still shows
+L.execute("""
+MOCK.now = 1000
+GetTime = function() return MOCK.now end
+UnitCastingInfo = function(u)
+    local c = MOCK.cast
+    if c and u == "nameplate1" and not c.channel then
+        return MakeSecret(c.name), MakeSecret(c.name), MakeSecret(136048), MakeSecret(1000000), MakeSecret(1003000), false,
+            MakeSecret("guid"), MakeSecret(c.shielded)
+    end
+end
+UnitChannelInfo = function(u)
+    local c = MOCK.cast
+    if c and u == "nameplate1" and c.channel then
+        return MakeSecret(c.name), MakeSecret(c.name), MakeSecret(136048), MakeSecret(1000000), MakeSecret(1003000), false,
+            MakeSecret(c.shielded)
+    end
+end
+CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+function Picked(bar)
+    bar.GetStatusBarTexture = function()
+        return { SetVertexColorFromBoolean = function(_, v, yes, no) bar._picked = v.v and yes or no end }
+    end
+end
+MOCK.cast = { name = "Shadow Bolt", shielded = false }
+""")
+L.globals().Picked(d.cast)
+G.MOCK.printed = L.table()
+
+
+def quiet():
+    return not [m for m in G.MOCK.printed.values() if "|cff999999plates|r" in str(m)] and not list(G.MOCK.errors.values())
+
+
+fire("UNIT_SPELLCAST_START", "nameplate1")
+check("a hidden cast: the cast bar shows, with its spell, and no errors",
+      d.cast._shown and is_secret(d.cast.text._text) and d.cast.text._text.v == "Shadow Bolt" and is_secret(d.cast.icon._texture) and quiet(),
+      (d.cast._shown, list(G.MOCK.printed.values()), list(G.MOCK.errors.values())))
+check("...gold, as it can be interrupted", d.cast._picked is not None and d.cast._picked.r > 0.6, d.cast._picked)
+G.MOCK.now = 1001.5
+d.cast._scripts.OnUpdate(d.cast, 0.05)
+check("...with no timer from the game, the clock fills it between its hidden start and end",
+      d.cast.hidden == "clock" and d.cast._min.v == 1000000 and d.cast._max.v == 1003000 and d.cast._value == 1001500,
+      (d.cast.hidden, d.cast._value))
+G.MOCK.cast.shielded = True
+fire("UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "nameplate1")
+check("...grey when it can't be", d.cast._picked.r < 0.6, d.cast._picked.r)
+G.MOCK.cast = None
+fire("UNIT_SPELLCAST_STOP", "nameplate1")
+check("...gone when it stops", not d.cast._shown)
+L.execute("""
+Enum.StatusBarInterpolation.Immediate = 0
+Enum.StatusBarTimerDirection = { ElapsedTime = 0, RemainingTime = 1 }
+UnitCastingDuration = function() return { of = "cast" } end
+UnitChannelDuration = function() return { of = "channel" } end
+MOCK.cast = { name = "Drain Life", channel = true, shielded = false }
+""")
+L.eval("function(bar) bar.SetTimerDuration = function(self, dur, _, way) if type(dur) ~= 'table' then error('no duration') end self._timer = { dur.of, way } end end")(d.cast)
+fire("UNIT_SPELLCAST_CHANNEL_START", "nameplate1")
+check("a hidden channel: the game runs the bar, draining", d.cast._shown and d.cast.hidden == "game" and d.cast._timer[1] == "channel"
+      and d.cast._timer[2] == 1 and quiet(), d.cast.hidden)
+d.cast._scripts.OnUpdate(d.cast, 0.25)
+check("...still there while it goes on", d.cast._shown)
+G.MOCK.cast = None
+d.cast._scripts.OnUpdate(d.cast, 0.25)
+check("...and gone soon after, even if the game doesn't say it stopped", not d.cast._shown)
+G.MOCK.cast = L.table_from({"name": "Shadow Bolt", "shielded": False})
+fire("UNIT_SPELLCAST_START", G.MakeSecret("nameplate1"))
+check("who's casting hidden too: every plate is looked at", d.cast._shown and d.cast._timer[1] == "cast" and d.cast._timer[2] == 0 and quiet())
+d.cast._shown = False
+fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
+check("already casting when its plate comes up: the bar shows", d.cast._shown and quiet())
 # no debuff frame on the game's plate, and your debuff hidden in its parts: our own row shows it
 L.execute("""
 MOCK.auras = { nameplate1 = { { icon = MakeSecret(136207), applications = MakeSecret(3), duration = MakeSecret(15),
@@ -128,6 +200,8 @@ UnitIsUnit = function(a, b) return (a == "target" and b == "nameplate1") or (a =
 G.MOCK.printed = L.table()
 ok = L.eval("function(ns) return pcall(ns.ThreatPlatesDebug) end")(ns)
 said = " ".join(str(m) for m in G.MOCK.printed.values())
+check("/hb plates debug says what's being cast, and how our bar runs",
+      "cast bar: casting hidden (its times hidden); ours showing, run by the game" in said, said[-900:])
 check("/hb plates debug says how many of your debuffs the game lists, and the last error",
       "debuffs: the game lists 1 of yours" in said and "last error on a plate: none" in said, said[-600:])
 

@@ -101,6 +101,8 @@ tools into one window, and keeps a record of each character's journey to 60.
   and stacking (on by default) so a pull's plates sit one above another a small gap apart,
   each one easy to click and target
 - Each nameplate's health on its bar: the number on the left, the % on the right
+- A cast bar under each nameplate: the spell's icon and name, gold when you can interrupt
+  it and grey when you can't
 - Nameplate width, height, text sizes and font of your choosing in Settings
 - Enemy players in their class colour in PvP; or leave nameplates to the game or another
   nameplate addon (Hearthbound steps aside by itself when one like Plater is loaded)
@@ -184,4 +186,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.14.8
+0.14.9
