@@ -1,6 +1,6 @@
 -- Each class's specs and stat weights, class quest chains and talent plans.
 -- Rebuilt by Tests/class_import.py.
--- Adapted from github.com/fitzforge/polestar v0.4.1.1, GPL-3.0-only.
+-- Adapted from github.com/fitzforge/polestar v0.4.4.2, GPL-3.0-only.
 -- weights: per spec, one point of the main stat is about 1 (dps = melee weapon DPS, rdps = ranged).
 -- quests: min/max = levels; ends = the hand-ins that finish it (the first that fits your race);
 -- spells = what it teaches, also a sign it's done; gear = it pays gear too, so finish it anyway.
@@ -22,6 +22,7 @@ ns.CLASS_DATA = {
       {id="brutal-armor", title="Brutal Armor", min=20, max=32, why="Starts now at 20 at your trainer; four armor pieces at 30 (hauberk, helm, gauntlets, legguards), a shield on the way.", faction="Horde", ends={{q=1847}}},
       {id="whirlwind-weapon", title="Whirlwind Weapon", min=30, max=40, why="Berserker Stance at 30 and a Whirlwind axe, sword or warhammer at 40.", spells={2458}, gear=true, ends={{q=1792}}},
       {id="voodoo-feathers", title="Voodoo Feathers", min=50, max=52, why="Experience at 50, ending in the Sunken Temple; Classic's item choice may be gone on Forever.", ends={{q=8425}}},
+      {id="dungeon-set-2", title="Battlegear of Heroism (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your Battlegear of Valor: a long chain, most of it dungeon runs for a group.", ends={{q=84210}}},
       {id="quelserrar", title="Quel'Serrar", min=60, max=60, why="A tank sword at 60: a Dire Maul book, then Onyxia's breath tempers the blade (the sword is not in Forever's items yet).", ends={{q=7509}}},
     },
     builds = {
@@ -201,6 +202,7 @@ ns.CLASS_DATA = {
       {id="verigans-fist", title="Verigan's Fist", min=20, max=30, why="The Alliance paladin's rare two-handed mace for the 20s, with a shield and Sense Undead on the way.", faction="Alliance", races={"human", "dwarf"}, spells={5502}, gear=true, ends={{q=1806}, {q=1793, races={"human"}}, {q=1794, races={"dwarf"}}}},
       {id="cloak-of-the-divine-storm", title="Cloak of the Divine Storm", min=22, max=30, why="Starts now at 22 at the Tower of Althalaxx; its mobs are 28-30, so go nearer 30 or with a friend. Alliance only for now.", faction="Alliance", ends={{q=78093}}},
       {id="holy-mightstone", title="Holy Mightstone", min=50, max=56, why="A one-use stone that makes you much stronger against undead for 10 minutes; the old item choice may be gone in Forever.", faction="Alliance", races={"human", "dwarf"}, ends={{q=8418}}},
+      {id="dungeon-set-2", title="Soulforge Armor (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your Lightforge Armor: a long chain, most of it dungeon runs for a group.", ends={{q=97414}}},
     },
     builds = {
       holy = { split = "31/0/20", picks = {
@@ -376,6 +378,7 @@ ns.CLASS_DATA = {
       {id="taming-the-beast", title="Taming the Beast", min=10, max=10, why="Your own pet at 10: three practice tames with a Taming Rod teach Tame Beast, then Beast Training.", faction="Alliance", races={"human", "dwarf", "nightelf", "skyborne"}, spells={1515, 5149}, ends={{q=94793}, {q=6103, races={"nightelf"}}, {q=6086, races={"dwarf"}}, {q=94050, races={"skyborne"}}}},
       {id="taming-the-beast", title="Taming the Beast", min=10, max=10, why="Your own pet at 10: three practice tames with a Taming Rod teach Tame Beast, then Beast Training.", faction="Horde", races={"orc", "troll", "tauren", "skyborne"}, spells={1515, 5149}, ends={{q=94050, races={"skyborne"}}, {q=6089, races={"tauren"}}, {q=6081, races={"orc", "troll"}}}},
       {id="the-hunters-charm", title="The Hunter's Charm", min=50, max=52, why="Experience at 50 through Azshara and the Sunken Temple; Classic's item choice may be gone on Forever.", ends={{q=8232}}},
+      {id="dungeon-set-2", title="Beastmaster Armor (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your Beaststalker Armor: a long chain, most of it dungeon runs for a group.", ends={{q=84204}}},
       {id="rhokdelar", title="Rhok'delar and Lok'delar", min=60, max=60, why="The hunter's epic bow chain: in Classic the stave and sinew became Rhok'delar and Lok'delar (unconfirmed in Forever).", ends={{q=7634}}},
     },
     builds = {
@@ -559,6 +562,7 @@ ns.CLASS_DATA = {
       {id="ravenholdt", title="Ravenholdt", min=24, max=36, why="Opens Ravenholdt Manor, the hidden rogue house in the Alterac hills, and Myrokos's jobs against the Syndicate.", ends={{q=96786}}},
       {id="the-eye-of-bhossca", title="The Eye of Bhossca", min=30, max=35, why="The Ruby-Adorned Blade, C's payment for a solo job in the Scarlet Monastery, after The Horn of Xelthos.", ends={{q=78699}}},
       {id="the-azure-key", title="The Azure Key", min=50, max=52, why="Ravenholdt reputation and experience at 50; Classic's item choice may be gone on Forever.", ends={{q=8236}}},
+      {id="dungeon-set-2", title="Darkmantle Armor (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your Shadowcraft Armor: a long chain, most of it dungeon runs for a group.", ends={{q=84207}}},
     },
     builds = {
       assassination = { split = "31/20/0", picks = {
@@ -740,6 +744,7 @@ ns.CLASS_DATA = {
       {id="starshards-and-elunes-grace", title="Starshards and Elune's Grace", min=10, max=20, why="The Night Elf priest spells: Starshards at 10, Elune's Grace at 20. Free, no objectives.", faction="Alliance", races={"nightelf"}, spells={10797, 2651}, ends={{q=5675}}},
       {id="touch-of-weakness-and-dark-sacrifice", title="Touch of Weakness and Dark Sacrifice", min=10, max=20, why="The Undead priest spells: Touch of Weakness at 10, Dark Sacrifice (new in Forever) at 20. Free, no objectives.", faction="Horde", races={"scourge"}, spells={2652, 1277324}, ends={{q=5644}}},
       {id="blood-of-morphaz", title="Blood of Morphaz", min=50, max=52, why="17,060 XP and 1g55s at 50: Azshara, then Morphaz in the Sunken Temple (group of 5). The item choice may be gone.", ends={{q=8257}}},
+      {id="dungeon-set-2", title="Vestments of the Virtuous (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your Vestments of the Devout: a long chain, most of it dungeon runs for a group.", ends={{q=84206}}},
       {id="benediction", title="Benediction and Anathema", min=60, max=60, why="The epic priest staff: the Eye of Divinity from Molten Core, Eris's peasant rescue, then the Eye of Shadow.", ends={{q=7622}}},
     },
     builds = {
@@ -923,6 +928,7 @@ ns.CLASS_DATA = {
       {id="call-of-air", title="Call of Air and the Tempest's Weapons", min=30, max=40, why="The Air Totem that lets you place air totems, then a weapon of your choice at 40.", faction="Horde", ends={{q=79442}}},
       {id="spirit-totem", title="Spirit Totem and Da Voodoo", min=50, max=52, why="Experience and gold at 50, ending in the Sunken Temple; the Classic item choice may be gone in Forever.", faction="Horde", ends={{q=8413}}},
       {id="darkreaver", title="The Darkreaver Menace", min=58, max=60, why="A Scholomance fight at 60 for Horde reputation; the Skyfury Helm may be gone in Forever.", faction="Horde", ends={{q=8258}}},
+      {id="dungeon-set-2", title="The Five Thunders (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your The Elements: a long chain, most of it dungeon runs for a group.", ends={{q=84208}}},
     },
     builds = {
       elemental = { split = "31/20/0", picks = {
@@ -1106,6 +1112,7 @@ ns.CLASS_DATA = {
       {id="mages-wand", title="Mage's Wand", min=30, max=40, why="A wand of your school for the 30s: frost, arcane or fire.", ends={{q=1952}}},
       {id="celestial-orb", title="Celestial Orb and Stave", min=35, max=40, why="An off-hand orb or a staff for the late 30s, your pick.", ends={{q=2846}}},
       {id="destroy-morphaz", title="Destroy Morphaz", min=50, max=54, why="Experience at 50 through Azshara and the Sunken Temple; Classic's item choice may be gone on Forever.", ends={{q=8253}}},
+      {id="dungeon-set-2", title="Sorcerer's Regalia (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your Magister's Regalia: a long chain, most of it dungeon runs for a group.", ends={{q=84205}}},
       {id="atiesh", title="Atiesh, Greatstaff of the Guardian", min=60, max=60, why="The legendary staff of the Guardian: forty splinters from Naxxramas, two raid bosses and a demon in Stratholme.", ends={{q=9269}}},
       {id="arcane-refreshment", title="Conjure Water (Arcane Refreshment)", min=60, max=60, why="The level 60 Conjure Water, from a Dire Maul library: drink for you and your group.", spells={10140}, ends={{q=7463}}},
       {id="polymorph-pig", title="Polymorph: Pig", min=60, max=60, why="A new look for Polymorph: it turns the target into a pig rather than a sheep.", spells={28272}, ends={{q=9364}}},
@@ -1295,6 +1302,7 @@ ns.CLASS_DATA = {
       {id="orb-of-orahil", title="Orb of Orahil", min=35, max=40, why="An off-hand orb or a staff for your late 30s, down the felhound's or the infernal's path, your pick.", ends={{q=4975}, {q=4969, races={"scourge"}}, {q=4967, races={"orc", "troll"}}, {q=4965, races={"gnome"}}, {q=4968, races={"human"}}}},
       {id="impsys-request", title="An Imp's Request", min=50, max=54, why="A staff, off-hand or robe for your 50s; Impsy's own errand, not a step of the Dreadsteed chain.", ends={{q=8422}}},
       {id="shard-of-the-green-flame", title="Shard of the Green Flame", min=50, max=56, why="A rare off-hand for your 50s from Niby and Impsy in Felwood, the camp that also offers An Imp's Request.", ends={{q=7603}}},
+      {id="dungeon-set-2", title="Deathmist Raiment (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your Dreadmist Raiment: a long chain, most of it dungeon runs for a group.", ends={{q=84209}}},
       {id="tome-of-sacrifice", title="Tome of Sacrifice", min=60, max=60, why="A rare off-hand at 60, Daio's payment for capturing a Doomguard Commander in the Blasted Lands.", ends={{q=7583}}},
     },
     builds = {
@@ -1473,6 +1481,7 @@ ns.CLASS_DATA = {
       {id="aquatic-form", title="Aquatic Form", min=16, max=22, why="Your water travel form: swim fast and breathe underwater, with a belt and an idol besides.", spells={1066}, gear=true, ends={{q=31, races={"tauren", "skyborne"}}, {q=5061, races={"nightelf", "skyborne"}}}},
       {id="cat-form", title="Cat Form", min=20, max=22, why="Your stealth and melee form: in Forever this chain gives Cat Form at 20, not the trainer.", spells={768}, ends={{q=98362, races={"tauren", "skyborne"}}, {q=98738, races={"skyborne"}}, {q=98739, races={"tauren"}}, {q=98397, races={"nightelf", "skyborne"}}, {q=98731, races={"nightelf"}}}},
       {id="bloodpetal-poison", title="Bloodpetal Poison", min=50, max=54, why="Experience in Un'Goro at 50 and two healing potions; the Classic item choice may be gone in Forever.", ends={{q=9053}}},
+      {id="dungeon-set-2", title="Feralheart Raiment (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your Wildheart Raiment: a long chain, most of it dungeon runs for a group.", ends={{q=84203}}},
     },
     builds = {
       balance = { split = "31/0/20", picks = {

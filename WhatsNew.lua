@@ -10,6 +10,16 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.14.10", items = {
+        { "A fresher route",
+          "Dozens of fixes along the way to 60: Carnage's flesh before his head, the Soul Gem on Yenniku while he's alive, each Remote Explosive Charge naming its ship, the Darrowshire ghouls named, Andorhal's silos for A Matter of Time, and Mount Hyjal's bonfires and Malorne's Retreat reworked.",
+          settings = "guide" },
+        { "More quests on the way",
+          "Whelps are the Worst!, Dragon Scales, Post Burnt Tails and Active Ingredient in Dustwallow Marsh, Another Power Source? in Tanaris, The Swarm Grows, Forsaken Aid and more. The start camps' Camping 101 quests show for every profession you've learned.",
+          settings = "guide" },
+        { "Dungeon Set 2 for every class",
+          "At 58-60 the class quest notes include the long chain that upgrades your first dungeon set." },
+    } },
     { version = "0.14.9", items = {
         { "See what enemies are casting",
           "The cast bar under each enemy's nameplate works now: the spell's icon and name, filling as they cast and draining as they channel. Gold - you can interrupt it; grey - you can't.",
