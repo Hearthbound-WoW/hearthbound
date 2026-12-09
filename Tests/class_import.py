@@ -77,6 +77,9 @@ def table_after(text, marker):
 weights_src = open(os.path.join(SRC, "addon", "Polestar", "Gear", "Weights.lua"), encoding="utf-8").read()
 META = table_after(weights_src, "Gear.CLASSES =")
 WEIGHTS = table_after(weights_src, "Gear.WEIGHTS =")
+# each spec's weights by level band, from simulations of WoW Forever (SpecData.lua, where there is one)
+bands_path = os.path.join(SRC, "addon", "Polestar", "Gear", "SpecData.lua")
+BANDS = table_after(open(bands_path, encoding="utf-8").read(), "Gear.WEIGHT_BANDS =") if os.path.exists(bands_path) else {}
 
 
 # ------------------------------------------------------------------ class quest chains
@@ -196,6 +199,8 @@ lines = ["-- Each class's specs and stat weights, class quest chains and talent 
          "-- Rebuilt by Tests/class_import.py.",
          None,
          "-- weights: per spec, one point of the main stat is about 1 (dps = melee weapon DPS, rdps = ranged).",
+         "-- bands: per spec, weights simulated for WoW Forever for levels from-upTo, used in place of",
+         "-- weights at those levels; the stats a band leaves out keep weights' (Class.lua scales them).",
          "-- quests: min/max = levels; ends = the hand-ins that finish it (the first that fits your race);",
          "-- spells = what it teaches, also a sign it's done; gear = it pays gear too, so finish it anyway.",
          "-- builds: per spec, an ordered list of talent picks: t = talent, tree, r = rank, n = why.",
@@ -218,6 +223,29 @@ for c in CLASSES:
     for spec, w in WEIGHTS[c].items():
         lines.append(f"      {spec} = {lua(w)},")
     lines.append("    },")
+    # each band from the level after the one before it; a tank spec keeps its own tank weights
+    # (the simulations level it as a damage dealer) and takes only the tanking band
+    tanks = {sp["key"] for sp in meta["specs"] if sp["label"].endswith("(tank)")}
+    bands = {}
+    for spec, b in BANDS.get(c, {}).items():
+        if spec not in WEIGHTS[c]:
+            continue
+        low, kept = 1, []
+        for band in sorted(b, key=lambda x: x["upTo"]):
+            if spec not in tanks or "tank" in band.get("source", ""):
+                kept.append({"from": low, "upTo": band["upTo"], "w": dict(sorted(band["weights"].items()))})
+            low = band["upTo"] + 1
+        if kept:
+            bands[spec] = kept
+    if bands:
+        lines.append("    bands = {")
+        for spec, b in bands.items():
+            lines.append(f"      {spec} = {{")
+            for band in b:
+                lines.append(f"        {{from={band['from']}, upTo={band['upTo']}, w={lua(band['w'])}}},")
+            lines.append("      },")
+        lines.append("    },")
+        total["bands"] = total.get("bands", 0) + sum(len(x) for x in bands.values())
     lines.append("    quests = {")
     for q in quests:
         lines.append("      " + lua(q) + ",")
@@ -231,7 +259,7 @@ for c in CLASSES:
     lines.append("    },")
     lines.append("  },")
 lines.append("}")
-print(f"{len(CLASSES)} classes, {total['quests']} class quest chains, {total['picks']} talent picks")
+print(f"{len(CLASSES)} classes, {total['quests']} class quest chains, {total['picks']} talent picks, {total.get('bands', 0)} weight bands")
 for c in CLASSES:
     print(f"  {c:8s} {len(class_quests(c)):3d} chains")
 

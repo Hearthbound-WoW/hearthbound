@@ -15,6 +15,9 @@ local SECTION = "grind spots" -- its heading, as the collapse setting stores it
 local DENSITY_CAP = 40        -- beyond this many spawns, more doesn't help
 
 local cache = {} -- "areaId:level" -> ranked list (without distances)
+local KILL_SECONDS = 30       -- a kill and the breather after it, roughly
+local LONG_GRIND = 3600       -- grinding longer than this to level: point at a dungeon
+local DUNGEONS_LOOKED_AT = 3  -- of the dungeons that suit your level, the best few
 
 -- Classic: how far below you a mob can be before it stops giving XP
 local function ZeroDiff(level)
@@ -78,6 +81,53 @@ local function Rank(areaId, mobs, level, zoneName)
     return list
 end
 
+-- The dungeon at your level whose open quests give the most XP:
+-- { dungeon, quests = { { title, xp, reward } }, xp } or nil
+function ns.DungeonInsteadOfGrind(level)
+    if not (ns.DungeonSuggestions and ns.DungeonQuestList) then return nil end
+    local best
+    local suggestions = ns.DungeonSuggestions(level)
+    for i = 1, math.min(DUNGEONS_LOOKED_AT, #suggestions) do
+        local d = suggestions[i].dungeon
+        local quests, xp = {}, 0
+        for _, q in ipairs((ns.DungeonQuestList(d.key))) do
+            local id = q.questieId or q.id
+            local done = id and ns.QuestDone and ns.QuestDone(id)
+            local fits = not q.level or q.level >= level - 5
+            if not done and fits then
+                local qxp = id and ns.QuestieXP and ns.QuestieXP(id) or 0
+                quests[#quests + 1] = { title = q.title, xp = qxp, reward = q.reward }
+                xp = xp + qxp
+            end
+        end
+        if #quests > 0 and (not best or xp > best.xp or (xp == best.xp and #quests > #best.quests)) then
+            best = { dungeon = d, quests = quests, xp = xp }
+        end
+    end
+    return best
+end
+
+-- A grind of over an hour to level: a dungeon (and its quests) is likely quicker
+local function DungeonHint(add, level, kills)
+    if not ns.db.showDungeons or kills * KILL_SECONDS < LONG_GRIND then return end
+    local pick = ns.DungeonInsteadOfGrind(level)
+    if not pick then return end
+    local d = pick.dungeon
+    local tip = { format("%s (%d-%d), %s", d.name, d.min, d.max, d.zone),
+                  format("Grinding here is about %d kills to level - over an hour.", kills), "" }
+    for _, q in ipairs(pick.quests) do
+        local line = "- " .. q.title
+        if q.xp > 0 then line = line .. format(" |cff999999(%s xp)|r", ns.Comma and ns.Comma(q.xp) or q.xp) end
+        if q.reward then line = line .. "\n   |cff999999" .. q.reward .. "|r" end
+        tip[#tip + 1] = line
+    end
+    tip[#tip + 1] = "\nClick: open it in the dungeon journal"
+    local gain = pick.xp > 0 and format(", ~%s xp", ns.Comma and ns.Comma(pick.xp) or pick.xp) or ""
+    add.note(format("|cffffd200Quicker: %s|r |cff999999(%d quest%s%s)|r", d.name, #pick.quests,
+        #pick.quests == 1 and "" or "s", gain), nil, ns.ShowDungeon and function() ns.ShowDungeon(d.key) end or nil,
+        table.concat(tip, "\n"))
+end
+
 ns.AddSection(26, function(add, level)
     if not ns.db.showGrind or not ns.QuestieMobsInArea then return end
     add.header("Grind spots")
@@ -116,6 +166,7 @@ ns.AddSection(26, function(add, level)
             ns.SetWaypoint(spot.mapID, spot.x, spot.y, m.name)
         end or nil, tip)
     end
+    if toLevel > 0 then DungeonHint(add, level, math.ceil(toLevel / list[1].xp)) end
 end)
 
 table.insert(ns.inits, function()

@@ -10,6 +10,19 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.15.0", items = {
+        { "A training plan at your trainer",
+          "Beside the class trainer window: what's worth buying now, what can wait (a new rank of a spell you don't keep on your bars), and what your next three visits will cost - with a warning when your gold won't stretch. Click a skill to move it between the two.",
+          settings = "panel" },
+        { "No needless side trips",
+          "The route skips a detour when you don't hold the quest it's for, and the levelling route is refreshed all the way to 60.",
+          settings = "guide" },
+        { "Rewards picked for your level",
+          "The quest reward picker weighs stats for your level as well as your spec, so what's best at 15 isn't judged by what's best at 60." },
+        { "A dungeon instead of a long grind",
+          "When the grind to your next level would take over an hour, Grind spots names the dungeon at your level whose quests give the most XP. Hover for its quests and rewards, click to open it in the journal.",
+          settings = "panel" },
+    } },
     { version = "0.14.10", items = {
         { "A fresher route",
           "Dozens of fixes along the way to 60: Carnage's flesh before his head, the Soul Gem on Yenniku while he's alive, each Remote Explosive Charge naming its ship, the Darrowshire ghouls named, Andorhal's silos for A Matter of Time, and Mount Hyjal's bonfires and Malorne's Retreat reworked.",

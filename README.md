@@ -27,6 +27,7 @@ tools into one window, and keeps a record of each character's journey to 60.
   item button for steps that need an item used
 - Says when your hearthstone would get you to the next step sooner, and by how
   many minutes
+- Skips a side trip when you don't hold the quest it's for
 - Detours, "on the way" quests near your route, quest log tidy-up, and a guide
   that learns from your play
 - Guide panel with every zone and section of the route
@@ -42,7 +43,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 **Built around your character**
 - Recognises your class and spec: the talent tree with the most points, or the
   one you choose with `/hb spec`, for all nine classes
-- Quest rewards scored for your spec, leaving out armour and weapons you can't use
+- Quest rewards scored for your spec and level, leaving out armour and weapons you can't use
 - Reminds you of your class's quest chains as they open, like druid forms, hunter
   pets, warlock demons, shaman totems, rogue poisons and mage teleports
 - Warns about what your class runs on: drink, arrows and bullets, soul shards,
@@ -57,6 +58,10 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Objectives nearby, quests ready to hand in, best XP quests, grind spots and
   "where next" zone suggestions
 - Trainer reminders, talent points, weapon skills and class quests
+- A training plan beside the class trainer: what to buy now, what can wait, and
+  what your next visits will cost
+- When grinding to your next level would take over an hour, the dungeon at your
+  level whose quests give the most XP
 - Gold tracker, repair warning, food supplies and session goals (`/hb goal 30`)
 
 **Quests**
@@ -186,4 +191,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.14.10
+0.15.0

@@ -257,7 +257,7 @@ local function ScanTrainer()
     if firstScan then
         ns.Print(format("Read %d skills from your trainer - upcoming skills are now exact.", #skills))
     end
-    ns.UpdatePanel()
+    ns.UpdatePanel()    ns.ShowTrainerPlan()
 end
 
 local function QueueScan(delay)
@@ -334,6 +334,231 @@ ns.AddSection(30, function(add, level)
 end)
 
 ---------------------------------------------------------------------------
+-- Training plan: beside the class trainer window, what's worth buying this
+-- visit, what can wait (a new rank of a spell you don't keep on your bars),
+-- and what the next visits will cost - with a warning if your gold won't stretch.
+-- Click a skill to move it between "buy" and "can wait".
+---------------------------------------------------------------------------
+local BAR_SLOTS = 180  -- every action bar slot, the extra bars included
+local PLAN_VISITS = 3  -- next training visits shown
+local PLAN_W, PLAN_ROW, PLAN_PAD = 250, 16, 10
+
+local function SpellName(id)
+    if type(id) ~= "number" or ns.IsSecret(id) then return nil end
+    local name = C_Spell and C_Spell.GetSpellName and Safe(C_Spell.GetSpellName, id)
+    if not name and GetSpellInfo then name = Safe(GetSpellInfo, id) end
+    if type(name) == "string" and not ns.IsSecret(name) then return name end
+end
+
+-- The names of the spells on your action bars (and in macros on them), or nil
+-- when none can be read - then nothing is judged by your bars
+local function BarSpells()
+    if not GetActionInfo then return nil end
+    local names, any = {}, false
+    for slot = 1, BAR_SLOTS do
+        local kind, id = Safe(GetActionInfo, slot)
+        if kind == "macro" and GetMacroSpell then kind, id = "spell", Safe(GetMacroSpell, id) end
+        local name = kind == "spell" and SpellName(id)
+        if name then names[name], any = true, true end
+    end
+    return any and names or nil
+end
+
+local function Choices()
+    ns.cdb.trainerChoice = ns.cdb.trainerChoice or {}
+    return ns.cdb.trainerChoice
+end
+
+-- Why a skill can wait, or nil if it's worth buying
+local function WaitReason(skill, firstLevel, bars)
+    local choice = Choices()[Key(skill)]
+    if choice == "skip" then return "You chose to leave this one." end
+    if choice == "buy" then return nil end
+    if bars and (firstLevel[skill.name] or skill.level) < skill.level and not bars[skill.name] then
+        return "A new rank of a spell that isn't on your action bars."
+    end
+end
+
+-- The plan for a trainer visit at `level` with `money` copper:
+-- { buy, wait = { { skill, why } }, cost, costKnown, short, visits = { { level,
+--   skills, waiting, cost, known } }, saveFor = { level, amount } }
+function ns.TrainerPlan(level, money)
+    level = level or UnitLevel("player")
+    money = money or GetMoney() or 0
+    local firstLevel = {}
+    for _, skill in ipairs(Skills()) do
+        if not firstLevel[skill.name] or skill.level < firstLevel[skill.name] then firstLevel[skill.name] = skill.level end
+    end
+    local bars = BarSpells()
+    local plan = { buy = {}, wait = {}, visits = {} }
+    for _, skill in ipairs(Pending(level)) do
+        local why = WaitReason(skill, firstLevel, bars)
+        if why then plan.wait[#plan.wait + 1] = { skill = skill, why = why } else plan.buy[#plan.buy + 1] = skill end
+    end
+    plan.cost, plan.costKnown = TotalCost(plan.buy)
+    plan.short = math.max(0, plan.cost - money)
+    for _, group in ipairs(Upcoming(level, PLAN_VISITS)) do
+        local buy, waiting = {}, 0
+        for _, skill in ipairs(group.skills) do
+            if skill.quest or WaitReason(skill, firstLevel, bars) then waiting = waiting + 1 else buy[#buy + 1] = skill end
+        end
+        local cost, known = TotalCost(buy)
+        plan.visits[#plan.visits + 1] = { level = group.level, skills = buy, waiting = waiting, cost = cost, known = known }
+    end
+    -- what's left after this visit: does it cover the next ones?
+    local left, need = money - math.min(plan.cost, money), 0
+    for _, v in ipairs(plan.visits) do
+        need = need + v.cost
+        if need > left then
+            plan.saveFor = { level = v.level, amount = need - left }
+            break
+        end
+    end
+    return plan
+end
+
+local planFrame, planRows = nil, {}
+
+local function RowTip(self)
+    if not self.tip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    for i, line in ipairs(self.tip) do
+        if i == 1 then GameTooltip:SetText(line, 1, 0.82, 0) else GameTooltip:AddLine(line, 0.9, 0.9, 0.9, true) end
+    end
+    GameTooltip:Show()
+end
+
+local function PlanRow(i)
+    if planRows[i] then return planRows[i] end
+    local row = CreateFrame("Button", nil, planFrame)
+    row:SetSize(PLAN_W - PLAN_PAD * 2, PLAN_ROW)
+    row:SetPoint("TOPLEFT", PLAN_PAD, -PLAN_PAD - (i - 1) * PLAN_ROW)
+    row.left = row:CreateFontString(nil, "OVERLAY")
+    ns.SetFont(row.left, 11)
+    row.left:SetPoint("LEFT")
+    row.left:SetPoint("RIGHT", -70, 0)
+    row.left:SetJustifyH("LEFT")
+    if row.left.SetWordWrap then row.left:SetWordWrap(false) end
+    row.right = row:CreateFontString(nil, "OVERLAY")
+    ns.SetFont(row.right, 11)
+    row.right:SetPoint("RIGHT")
+    row.right:SetJustifyH("RIGHT")
+    row:SetScript("OnClick", function(self)
+        if not self.key then return end
+        Choices()[self.key] = self.waiting and "buy" or "skip"
+        ns.RefreshTrainerPlan()
+    end)
+    row:SetScript("OnEnter", RowTip)
+    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    planRows[i] = row
+    return row
+end
+
+-- The plan as rows: { left, right, key, waiting, tip }
+function ns.TrainerPlanLines(plan)
+    local lines = {}
+    local function Add(left, right, extra)
+        local line = extra or {}
+        line.left, line.right = left, right
+        lines[#lines + 1] = line
+    end
+    local function Cost(skill)
+        return type(skill.cost) == "number" and ns.Money(skill.cost) or ""
+    end
+    Add("|cffffd200Training plan|r", nil)
+    if #plan.buy == 0 and #plan.wait == 0 then
+        Add("|cff6fdc6fNothing new to train|r", nil)
+    end
+    if #plan.buy > 0 then
+        Add(format("|cffffd200Buy now|r |cff999999(%d)|r", #plan.buy), (plan.costKnown and "" or "at least ") .. ns.Money(plan.cost))
+        for _, skill in ipairs(plan.buy) do
+            Add("  " .. Label(skill, true), Cost(skill), { key = Key(skill), waiting = false,
+                tip = { skill.name, "Worth buying now.", "|cff999999Click: leave it for later|r" } })
+        end
+        if plan.short > 0 then
+            Add(format("|cffff5544You're|r %s |cffff5544short|r", ns.Money(plan.short)), nil,
+                { tip = { "Not enough gold", "Buy what you use most first: the rest can wait for your next visit." } })
+        end
+    end
+    if #plan.wait > 0 then
+        local waiting = {}
+        for _, w in ipairs(plan.wait) do waiting[#waiting + 1] = w.skill end
+        local waitCost = TotalCost(waiting)
+        Add(format("|cff999999Can wait (%d)|r", #plan.wait), "|cff999999" .. ns.Money(waitCost) .. "|r")
+        for _, w in ipairs(plan.wait) do
+            Add("  |cff999999" .. w.skill.name .. "|r", "|cff999999" .. Cost(w.skill) .. "|r", { key = Key(w.skill), waiting = true,
+                tip = { w.skill.name, w.why, "Train it later if you start using it.", "|cff999999Click: buy it after all|r" } })
+        end
+    end
+    if #plan.visits > 0 then
+        Add("|cffffd200Next visits|r", nil)
+        for _, v in ipairs(plan.visits) do
+            local names = {}
+            for _, skill in ipairs(v.skills) do names[#names + 1] = skill.name end
+            local tip = { "Level " .. v.level }
+            if #names > 0 then tip[#tip + 1] = table.concat(names, ", ") end
+            if v.waiting > 0 then tip[#tip + 1] = format("|cff999999%d more can wait or come from a quest|r", v.waiting) end
+            local right = #v.skills == 0 and "|cff999999nothing to buy|r"
+                or ((v.known and "" or "|cff999999at least|r ") .. ns.Money(v.cost))
+            Add(format("  Level %d |cff999999(%d skill%s)|r", v.level, #v.skills, #v.skills == 1 and "" or "s"), right, { tip = tip })
+        end
+        if plan.saveFor then
+            Add(format("|cffff8040Save|r %s |cffff8040more for level %d|r", ns.Money(plan.saveFor.amount), plan.saveFor.level), nil,
+                { tip = { "Keep some gold back", "After this visit you won't have enough for your training at level "
+                    .. plan.saveFor.level .. " (and the visits before it)." } })
+        elseif plan.short == 0 then
+            Add("|cff6fdc6fYour gold covers these visits|r", nil)
+        end
+    end
+    return lines
+end
+
+local function BuildPlanFrame()
+    planFrame = CreateFrame("Frame", "HearthboundTrainerPlan", UIParent, ns.BACKDROP)
+    planFrame:SetWidth(PLAN_W)
+    planFrame:SetFrameStrata("HIGH")
+    ns.Window(planFrame, ns.color.bg)
+    planFrame:Hide()
+end
+
+local function TrainerWindow()
+    local f = _G.ClassTrainerFrame
+    return f and f.IsShown and f:IsShown() and f or nil
+end
+
+function ns.RefreshTrainerPlan()
+    if not (planFrame and planFrame:IsShown()) then return end
+    local lines = ns.TrainerPlanLines(ns.TrainerPlan())
+    for i, line in ipairs(lines) do
+        local row = PlanRow(i)
+        row.left:SetText(line.left or "")
+        row.right:SetText(line.right or "")
+        row.key, row.waiting, row.tip = line.key, line.waiting, line.tip
+        row:Show()
+    end
+    for i = #lines + 1, #planRows do planRows[i]:Hide() end
+    planFrame:SetHeight(PLAN_PAD * 2 + #lines * PLAN_ROW)
+end
+
+function ns.ShowTrainerPlan()
+    if not ns.db.trainerPlan or #Skills() == 0 then return end
+    if not planFrame then BuildPlanFrame() end
+    planFrame:ClearAllPoints()
+    local trainer = TrainerWindow()
+    if trainer then
+        planFrame:SetPoint("TOPLEFT", trainer, "TOPRIGHT", 4, 0)
+    else
+        planFrame:SetPoint("LEFT", UIParent, "LEFT", 420, 60)
+    end
+    planFrame:Show()
+    ns.RefreshTrainerPlan()
+end
+
+function ns.HideTrainerPlan()
+    if planFrame then planFrame:Hide() end
+end
+
+---------------------------------------------------------------------------
 -- Level-up announcement
 ---------------------------------------------------------------------------
 local function OnLevelUp(_, newLevel)
@@ -375,4 +600,7 @@ table.insert(ns.inits, function()
         if not scanning and GetTime() - lastScanEnd > 1 then QueueScan(0.3) end
     end)
     ns.On("PLAYER_LEVEL_UP", OnLevelUp)
+    ns.On("TRAINER_CLOSED", ns.HideTrainerPlan)
+    ns.On("PLAYER_MONEY", function() ns.RefreshTrainerPlan() end)
+    ns.On("ACTIONBAR_SLOT_CHANGED", function() ns.RefreshTrainerPlan() end)
 end)
