@@ -926,11 +926,45 @@ end
 local passMemo = {} -- step index -> passed?, for one working-out
 local Passed
 
+-- Jumps ahead (skipTo/skipWhen, GuideData.lua): a detour the route makes only for some (a
+-- flight to Thunder Bluff for quests you may not carry). Decided once, as the route gets to
+-- the step, and kept: state.jumps[step number] = true (jumped: the steps up to the landing
+-- are passed) or false (you're doing them). K.jumpEnd[j] = the landing's index in list;
+-- K.jumpCover[j] = the jump steps whose detour step j is part of.
+K.jumpEnd, K.jumpCover = {}, {}
+function K.Jumped(j)
+    local jumps = state and state.jumps
+    if not jumps then return false end
+    for _, from in ipairs(K.jumpCover[j] or K.NONE) do
+        if jumps[list[from].i] then return true end
+    end
+    return false
+end
+
+-- the route has got to step j: a jump from it is decided now (once the quest log is in)
+function K.Reach(j)
+    local s = list[j]
+    if not (s and s.skipTo and K.jumpEnd[j] and questLogReady) or Wanted(s) then return end
+    state.jumps = state.jumps or {}
+    if state.jumps[s.i] ~= nil then return end
+    local jump = K.WhenHolds(s.skipWhen or K.NONE)
+    state.jumps[s.i] = jump
+    if jump then passMemo = {} end
+end
+
+-- you've put your place at step j yourself: any jump past it is undone, so you stay there
+function K.Unjump(j)
+    for _, from in ipairs(K.jumpCover[j] or K.NONE) do
+        if state.jumps then state.jumps[list[from].i] = false end
+    end
+end
+
 -- is there nothing to do for you at step j?
 local function PassedRaw(j)
     local s = list[j]
     if Wanted(s) then return GameDone(s) end
     if state.done[s.i] then return true end -- skipped, arrived, flown, trained...
+    if K.Jumped(j) then return true end -- a detour the route jumped past (not for you)
     if QUEST_STEP[s.t] then
         if GameDone(s) or Low(s) then return true end
         -- the rest of a quest you never took, its pick-up behind you (an optional
@@ -1187,10 +1221,12 @@ local function Advance()
         if not f or GameDone(list[f]) or state.done[list[f].i] or list[f].t == "N" then state.force = nil end
     end
     local j = byNumber[state.pos or -1] or 1
+    K.Reach(j)
     while j < #list and Passed(j) do
         local s = list[j]
         if not QUEST_STEP[s.t] then state.done[s.i] = true end -- you've moved on from it
         j = j + 1
+        K.Reach(j)
     end
     routeCur = j
     -- a pick-up that needs a level you haven't got yet doesn't hold you up: the
@@ -1393,6 +1429,7 @@ local function Go(index, mode)
     else
         state.hold = false
         state.pos = list[index].i
+        K.Unjump(index)
         K.waitPos = nil -- you've picked your place: no going back to one from before you logged in
         -- the step you'd picked before is behind you now: a note (which is never
         -- picked) mustn't leave it in charge, or the guide snaps back to it
@@ -5058,6 +5095,24 @@ local function Load()
         if s.t == "A" and s.target and s.target.kind == "item" and s.target.id then itemSteps[#itemSteps + 1] = #list end
         for _, id in ipairs(s.t == "A" and s.alts or {}) do acceptAt[id] = acceptAt[id] or #list end
     end
+    -- jumps ahead: where each lands (the first route step at or after its number) and the
+    -- steps it passes over
+    K.jumpEnd, K.jumpCover = {}, {}
+    for j, s in ipairs(list) do
+        if s.skipTo then
+            for k = j + 1, #list do
+                local n = list[k].i
+                if n >= s.skipTo and n < 1000000 then
+                    K.jumpEnd[j] = k
+                    for m = j, k - 1 do
+                        K.jumpCover[m] = K.jumpCover[m] or {}
+                        table.insert(K.jumpCover[m], j)
+                    end
+                    break
+                end
+            end
+        end
+    end
     -- the dungeon runs, for noticing when you go in; and if Questie hadn't
     -- finished reading its dungeon lists, the route's built again when it has
     K.runSteps = {}
@@ -5138,6 +5193,7 @@ local function Load()
             state.done, state.force, state.pos, state.live = {}, nil, nil, nil
             state.zoneMarks, state.zoneHistory, state.hold = {}, {}, false
         end
+        state.jumps = nil -- (jumps ahead are decided again as you get to them)
         state.routeSignature = signature
     end
     -- built again with your place on a step that's gone (a dungeon or class

@@ -1,7 +1,9 @@
 -- Each class's specs and stat weights, class quest chains and talent plans.
 -- Rebuilt by Tests/class_import.py.
--- Adapted from github.com/fitzforge/polestar v0.4.4.2, GPL-3.0-only.
+-- Adapted from github.com/fitzforge/polestar v0.4.5, GPL-3.0-only.
 -- weights: per spec, one point of the main stat is about 1 (dps = melee weapon DPS, rdps = ranged).
+-- bands: per spec, weights simulated for WoW Forever for levels from-upTo, used in place of
+-- weights at those levels; the stats a band leaves out keep weights' (Class.lua scales them).
 -- quests: min/max = levels; ends = the hand-ins that finish it (the first that fits your race);
 -- spells = what it teaches, also a sign it's done; gear = it pays gear too, so finish it anyway.
 -- builds: per spec, an ordered list of talent picks: t = talent, tree, r = rank, n = why.
@@ -14,6 +16,27 @@ ns.CLASS_DATA = {
       arms = {str=1, agi=0.6, sta=0.5, spi=0.1, armor=0.02, ap=0.5, crit=10, hit=9, dps=7, rdps=0.5, hp5=1, health=0.05, defense=0.2, dodge=3, parry=3, block=0.3, blockValue=0.05, haste=6, expertise=8.1, armorPen=3},
       fury = {str=1, agi=0.65, sta=0.5, spi=0.1, armor=0.02, ap=0.5, crit=11, hit=11, dps=6.5, rdps=0.5, hp5=1, health=0.05, defense=0.2, dodge=3, parry=3, haste=6.6, expertise=9.9, armorPen=3.3},
       protection = {sta=1, str=0.6, agi=0.7, armor=0.06, defense=1.2, dodge=12, parry=12, block=8, blockValue=0.5, hit=6, crit=4, ap=0.25, dps=2.5, rdps=0.3, hp5=1.5, health=0.1, spi=0.05, haste=2, expertise=5.4, armorPen=1},
+    },
+    bands = {
+      arms = {
+        {from=1, upTo=19, w={agi=0.4, ap=0.5, armor=0.018, crit=2, dodge=0.44, dps=6.1, health=0.0127, hit=2.1, parry=1, spi=0.98, sta=0.19, str=1}},
+        {from=20, upTo=29, w={agi=0.51, ap=0.5, armor=0.026, crit=3.2, dodge=0.79, dps=6, health=0.05, hit=3.3, parry=1.8, spi=0.84, sta=0.75, str=1}},
+        {from=30, upTo=39, w={agi=0.43, ap=0.5, armor=0.027, crit=4.6, dodge=1.3, dps=6.7, health=0.048, hit=7, parry=2.8, spi=0.8, sta=0.72, str=1}},
+        {from=40, upTo=49, w={agi=0.6, ap=0.5, armor=0.022, crit=6.8, dodge=1.1, dps=6.3, health=0.0453, hit=7, parry=2.7, spi=0.78, sta=0.68, str=1}},
+        {from=50, upTo=59, w={agi=0.65, ap=0.5, armor=0.021, crit=8.9, dodge=1.4, dps=6.8, health=0.06, hit=9.6, parry=3.5, spi=0.33, sta=0.9, str=1}},
+        {from=60, upTo=60, w={agi=0.65, ap=0.5, crit=13, dps=6.6, health=0.0133, hit=12, sta=0.2, str=1}},
+      },
+      fury = {
+        {from=1, upTo=19, w={agi=0.38, ap=0.5, armor=0.019, crit=1.7, dodge=0.45, dps=5.9, health=0.014, hit=2.1, parry=1, spi=0.92, sta=0.21, str=1}},
+        {from=20, upTo=29, w={agi=0.46, ap=0.5, armor=0.019, crit=2.9, dodge=0.66, dps=4.5, health=0.0307, hit=3.5, parry=1.2, spi=1, sta=0.46, str=1}},
+        {from=30, upTo=39, w={agi=0.47, ap=0.5, armor=0.019, crit=4.3, dodge=0.6, dps=4.2, health=0.0167, hit=4.5, parry=1.4, spi=0.75, sta=0.25, str=1}},
+        {from=40, upTo=49, w={agi=0.58, ap=0.5, armor=0.008, crit=7.2, dodge=0.15, dps=3.4, health=0.0093, hit=5.4, parry=0.8, spi=0.36, sta=0.14, str=1}},
+        {from=50, upTo=59, w={agi=0.56, ap=0.5, armor=0.013, crit=8.6, dodge=0.58, dps=3.2, health=0.02, hit=7.3, parry=1.4, spi=0.48, sta=0.3, str=1}},
+        {from=60, upTo=60, w={agi=0.6, ap=0.5, crit=11, dps=3.3, health=0.0133, hit=9, sta=0.2, str=1}},
+      },
+      protection = {
+        {from=60, upTo=60, w={agi=0.45, ap=0.16, armor=0.028, block=1.4, blockValue=2, crit=3.5, defense=0.64, dodge=4.3, dps=1.1, health=0.0667, hit=4, parry=5, sta=1, str=0.43}},
+      },
     },
     quests = {
       {id="haggards-weapons", title="Defensive Stance and a Weapon", min=10, max=11, why="Defensive Stance at 10 and a one-hand weapon of your choice from Stormwind, Ironforge or Darnassus.", faction="Alliance", spells={71}, gear=true, ends={{q=1667}, {q=1693, races={"nightelf"}}, {q=1682, races={"dwarf", "gnome"}}, {q=94003, races={"skyborne"}}}},
@@ -35,8 +58,8 @@ ns.CLASS_DATA = {
         {t="Improved Tactical Mastery", tree="Arms", n="Improved Tactical Mastery keeps rage when you swap stances, so Charge, Overpower and Battle Stance openers cost you nothing."},
         {t="Improved Tactical Mastery", tree="Arms", r=2},
         {t="Improved Tactical Mastery", tree="Arms", r=3},
-        {t="Improved Tactical Mastery", tree="Arms", r=4},
-        {t="Improved Tactical Mastery", tree="Arms", r=5},
+        {t="Deflection", tree="Arms", r=3},
+        {t="Deflection", tree="Arms", r=4},
         {t="Anger Management", tree="Arms", n="Anger Management is a steady rage trickle in every fight; on Forever it also slows rage loss between pulls."},
         {t="Improved Rend", tree="Arms"},
         {t="Improved Rend", tree="Arms", r=2},
@@ -100,7 +123,7 @@ ns.CLASS_DATA = {
         {t="Enrage", tree="Fury", r=3},
         {t="Enrage", tree="Fury", r=4},
         {t="Enrage", tree="Fury", r=5},
-        {t="Death Wish", tree="Fury", n="Death Wish is a big cooldown for elites and a fear breaker; it also opens Flurry."},
+        {t="Death Wish", tree="Fury", n="Death Wish is a big cooldown for elites and a fear breaker. It also opens Bloodthirst."},
         {t="Dual Wield Specialization", tree="Fury", n="Dual Wield Specialization: more off-hand damage and rage now that you carry two weapons."},
         {t="Dual Wield Specialization", tree="Fury", r=2},
         {t="Dual Wield Specialization", tree="Fury", r=3},
@@ -109,8 +132,8 @@ ns.CLASS_DATA = {
         {t="Flurry", tree="Fury"},
         {t="Flurry", tree="Fury", r=2},
         {t="Flurry", tree="Fury", r=3},
-        {t="Flurry", tree="Fury", r=4},
-        {t="Flurry", tree="Fury", r=5},
+        {t="Improved Whirlwind", tree="Fury"},
+        {t="Improved Whirlwind", tree="Fury", r=2},
         {t="Bloodthirst", tree="Fury", n="Bloodthirst is the capstone: a strong instant attack and a little run speed between mobs."},
         {t="Gore Drinker", tree="Fury", n="Gore Drinker turns your rage cooldowns into self-healing, so you rest less."},
         {t="Gore Drinker", tree="Fury", r=2},
@@ -122,8 +145,8 @@ ns.CLASS_DATA = {
         {t="Improved Tactical Mastery", tree="Arms"},
         {t="Improved Tactical Mastery", tree="Arms", r=2},
         {t="Improved Tactical Mastery", tree="Arms", r=3},
-        {t="Improved Tactical Mastery", tree="Arms", r=4},
-        {t="Improved Tactical Mastery", tree="Arms", r=5},
+        {t="Deflection", tree="Arms", r=3},
+        {t="Deflection", tree="Arms", r=4},
         {t="Anger Management", tree="Arms"},
         {t="Improved Rend", tree="Arms"},
         {t="Improved Rend", tree="Arms", r=2},
@@ -182,8 +205,8 @@ ns.CLASS_DATA = {
         {t="Improved Tactical Mastery", tree="Arms"},
         {t="Improved Tactical Mastery", tree="Arms", r=2},
         {t="Improved Tactical Mastery", tree="Arms", r=3},
-        {t="Improved Tactical Mastery", tree="Arms", r=4},
-        {t="Improved Tactical Mastery", tree="Arms", r=5},
+        {t="Deflection", tree="Arms", r=3},
+        {t="Deflection", tree="Arms", r=4},
       } },
     },
   },
@@ -194,6 +217,27 @@ ns.CLASS_DATA = {
       holy = {int=1, heal=0.65, sp=0.15, spHoly=0.1, mp5=2.2, spi=0.5, sta=0.45, spellCrit=7, str=0.15, armor=0.005, dps=0.5, health=0.05, mana=0.06, haste=4.2},
       protection = {sta=1, armor=0.05, defense=1, dodge=10, parry=10, block=6, blockValue=0.4, str=0.5, agi=0.5, int=0.4, sp=0.5, spHoly=0.5, spellHit=4, hit=4, mp5=1, dps=2, health=0.1, haste=2, expertise=3.6, armorPen=1},
       retribution = {str=1, agi=0.55, sta=0.5, int=0.35, spi=0.15, armor=0.02, ap=0.5, crit=9, hit=9, sp=0.3, spHoly=0.3, mp5=1, dps=7, hp5=0.5, health=0.05, mana=0.02, haste=5.4, expertise=8.1, armorPen=2.7},
+    },
+    bands = {
+      holy = {
+        {from=1, upTo=19, w={heal=1, health=0.0167, int=1.6, mana=0.11, mp5=1.6, spellCrit=1.2, spi=0.29, sta=0.25}},
+        {from=20, upTo=29, w={heal=1, health=0.0167, int=1.3, mana=0.083, mp5=1.2, spellCrit=1.7, spi=0.22, sta=0.25}},
+        {from=30, upTo=39, w={heal=1, health=0.0167, int=1.1, mana=0.067, mp5=1, spellCrit=2.8, spi=0.21, sta=0.25}},
+        {from=40, upTo=49, w={heal=1, health=0.0167, int=1.2, mana=0.071, mp5=1.1, spellCrit=5.9, spi=0.22, sta=0.25}},
+        {from=50, upTo=59, w={heal=1, health=0.0167, int=1.6, mana=0.093, mp5=1.4, spellCrit=11, spi=0.29, sta=0.25}},
+        {from=60, upTo=60, w={heal=1, health=0.0167, int=1.9, mana=0.11, mp5=1.8, spellCrit=15, spi=0.38, sta=0.25}},
+      },
+      protection = {
+        {from=60, upTo=60, w={agi=0.38, ap=0.15, armor=0.027, block=2.4, blockValue=1, crit=2.8, defense=0.62, dodge=3.3, dps=2, health=0.0667, hit=2, parry=3.9, sp=0.36, spHoly=0.36, sta=1, str=0.33}},
+      },
+      retribution = {
+        {from=1, upTo=19, w={agi=0.46, ap=0.5, armor=0.029, crit=2.2, dps=7.1, health=0.0407, hit=2.9, int=0.031, mp5=0.058, sp=1, spHoly=1, spellCrit=0.066, spi=0.21, sta=0.61, str=1}},
+        {from=20, upTo=29, w={agi=0.56, ap=0.5, armor=0.035, crit=3.1, dps=7, health=0.0667, hit=4.6, sp=1, spHoly=1, spellCrit=0.15, spi=0.24, sta=1, str=1}},
+        {from=30, upTo=39, w={agi=0.65, ap=0.5, armor=0.037, crit=5.5, dps=6.7, health=0.0647, hit=6.7, int=0.063, mp5=0.87, sp=1, spHoly=1, spellCrit=0.26, spi=0.47, sta=0.97, str=1}},
+        {from=40, upTo=49, w={agi=0.76, ap=0.46, armor=0.026, crit=8.7, dps=6.3, health=0.05, hit=9.1, int=0.62, mp5=0.95, sp=1.2, spHoly=1.2, spellCrit=0.23, spi=0.72, sta=0.75, str=1}},
+        {from=50, upTo=59, w={agi=0.88, ap=0.46, armor=0.037, crit=11, dps=6.4, health=0.0667, hit=12, int=0.84, mp5=0.93, sp=1.1, spHoly=1.1, spellCrit=0.5, spi=0.49, sta=1, str=1}},
+        {from=60, upTo=60, w={agi=0.91, ap=0.46, crit=20, dps=6.1, health=0.0133, hit=15, int=1.2, mp5=0.093, sp=1.6, spHoly=1.6, spellCrit=1.9, sta=0.2, str=1}},
+      },
     },
     quests = {
       {id="tyrs-watch", title="Tyr's Watch and Redemption (Forsaken)", min=1, max=13, why="Redemption to raise fallen allies, plus a weapon and a shield for a new Forsaken paladin.", faction="Horde", races={"scourge"}, spells={7328}, gear=true, ends={{q=94441}}},
@@ -374,6 +418,32 @@ ns.CLASS_DATA = {
       marksmanship = {agi=1, rap=0.45, ap=0.5, crit=11, hit=11, rdps=7, sta=0.5, int=0.4, spi=0.2, str=0.1, armor=0.02, mp5=1.2, dps=0.5, mana=0.02, health=0.05, haste=7.7, expertise=0.5, armorPen=3.3},
       survival = {agi=1.1, rap=0.45, ap=0.55, crit=11, hit=10, rdps=6.5, sta=0.55, int=0.35, spi=0.2, str=0.15, armor=0.02, mp5=1, dps=1, mana=0.02, health=0.05, haste=7.7, expertise=1, armorPen=3.3},
     },
+    bands = {
+      beastmastery = {
+        {from=1, upTo=19, w={agi=1, ap=0.0035, armor=0.0015, crit=2, dps=0.048, health=0.0007, hit=2.5, int=0.39, mana=0.026, mp5=1.4, rap=0.41, rdps=3.6, spi=0.55, sta=0.011}},
+        {from=20, upTo=29, w={agi=1, ap=0.003, armor=0.0015, crit=3.4, dps=0.2, health=0.0004, hit=4.4, int=0.26, mana=0.019, mp5=2.3, rap=0.41, rdps=4, spi=0.64, sta=0.0065}},
+        {from=30, upTo=39, w={agi=1, ap=0.001, armor=0.002, crit=4.8, dps=0.2, health=0.0008, hit=5.6, int=0.19, mana=0.014, mp5=2.7, rap=0.41, rdps=4, spi=1.1, sta=0.012}},
+        {from=40, upTo=49, w={agi=1, ap=0.002, armor=0.001, crit=7.8, dps=0.19, health=0.0003, hit=8, int=0.17, mana=0.011, mp5=3.3, rap=0.4, rdps=3.7, spi=1.4, sta=0.005}},
+        {from=50, upTo=59, w={agi=1, ap=0.002, armor=0.001, crit=10, dps=0.21, health=0.0006, hit=10, int=0.55, mana=0.0095, mp5=2.7, rap=0.39, rdps=3.6, spi=1.1, sta=0.009}},
+        {from=60, upTo=60, w={agi=1, crit=13, dps=0.29, health=0.0133, hit=15, int=0.48, mana=0.018, mp5=0.24, rap=0.38, rdps=2.9, spi=0.081, sta=0.2}},
+      },
+      marksmanship = {
+        {from=1, upTo=19, w={agi=1, ap=0.004, armor=0.001, crit=2, dps=0.051, health=0.0003, hit=2.4, int=0.56, mana=0.035, mp5=1.8, rap=0.41, rdps=3.5, spi=0.67, sta=0.0045}},
+        {from=20, upTo=29, w={agi=1, ap=0.008, armor=0.001, crit=4, dps=0.11, hit=5.2, int=0.61, mana=0.021, mp5=2.9, rap=0.39, rdps=3.7, spi=0.85}},
+        {from=30, upTo=39, w={agi=1, ap=0.011, armor=0.001, crit=5.6, dps=0.16, health=0.0001, hit=6.4, int=0.58, mana=0.013, mp5=2.8, rap=0.39, rdps=3.6, spi=1.2, sta=0.001}},
+        {from=40, upTo=49, w={agi=1, ap=0.018, armor=0.001, crit=8.2, dps=0.25, health=0.0001, hit=8.5, int=0.57, mana=0.008, mp5=2.9, rap=0.38, rdps=3.4, spi=1.3, sta=0.001}},
+        {from=50, upTo=59, w={agi=1, ap=0.012, armor=0.001, crit=10, dps=0.38, health=0, hit=11, int=0.55, mana=0.02, mp5=2.8, rap=0.38, rdps=3.2, spi=1.2, sta=0.0005}},
+        {from=60, upTo=60, w={agi=1, crit=12, dps=0.27, health=0.0133, hit=11, int=0.57, mana=0.022, mp5=0.065, rap=0.38, rdps=3.2, spi=0.01, sta=0.2}},
+      },
+      survival = {
+        {from=1, upTo=19, w={agi=1, ap=0.005, armor=0.001, crit=2, dps=0.061, health=0.0003, hit=2.3, int=0.45, mana=0.032, mp5=1.7, rap=0.41, rdps=3.4, spi=0.65, sta=0.005}},
+        {from=20, upTo=29, w={agi=1, ap=0.004, armor=0.001, crit=3.3, dps=0.055, health=0.0001, hit=1.1, int=0.11, mana=0.013, mp5=2.1, rap=0.41, rdps=3.9, spi=0.61, sta=0.001}},
+        {from=30, upTo=39, w={agi=1, ap=0.006, armor=0.001, crit=4.8, dps=0.085, health=0.0003, hit=0.91, int=0.068, mp5=2.1, rap=0.41, rdps=3.8, spi=0.62, sta=0.005}},
+        {from=40, upTo=49, w={agi=1, ap=0.01, armor=0.001, crit=6.4, dps=0.14, health=0.0003, hit=1.2, int=0.11, mana=0.005, mp5=2, rap=0.34, rdps=3.2, spi=0.62, sta=0.005}},
+        {from=50, upTo=59, w={agi=1, ap=0.0035, armor=0.001, crit=7.6, dps=0.22, health=0.0003, hit=1.3, int=0.099, mana=0.007, mp5=1.8, rap=0.35, rdps=3.3, spi=0.51, sta=0.005}},
+        {from=60, upTo=60, w={agi=1, crit=9.4, dps=0.33, health=0.0133, hit=6.3, int=0.44, mana=0.052, mp5=0.61, rap=0.34, rdps=3, sta=0.2}},
+      },
+    },
     quests = {
       {id="taming-the-beast", title="Taming the Beast", min=10, max=10, why="Your own pet at 10: three practice tames with a Taming Rod teach Tame Beast, then Beast Training.", faction="Alliance", races={"human", "dwarf", "nightelf", "skyborne"}, spells={1515, 5149}, ends={{q=94793}, {q=6103, races={"nightelf"}}, {q=6086, races={"dwarf"}}, {q=94050, races={"skyborne"}}}},
       {id="taming-the-beast", title="Taming the Beast", min=10, max=10, why="Your own pet at 10: three practice tames with a Taming Rod teach Tame Beast, then Beast Training.", faction="Horde", races={"orc", "troll", "tauren", "skyborne"}, spells={1515, 5149}, ends={{q=94050, races={"skyborne"}}, {q=6089, races={"tauren"}}, {q=6081, races={"orc", "troll"}}}},
@@ -550,6 +620,32 @@ ns.CLASS_DATA = {
       assassination = {agi=1, str=0.55, ap=0.55, crit=11, hit=11, dps=5.5, sta=0.45, armor=0.02, dodge=2, rdps=0.4, hp5=0.5, health=0.05, spi=0.05, haste=6.6, expertise=9.9, armorPen=3.3},
       combat = {agi=1, str=0.55, ap=0.55, crit=10, hit=12, dps=6, sta=0.45, armor=0.02, dodge=2, rdps=0.4, hp5=0.5, health=0.05, spi=0.05, haste=6, expertise=10.8, armorPen=3},
       subtlety = {agi=1, str=0.5, ap=0.5, crit=10, hit=10, dps=5.5, sta=0.5, armor=0.02, dodge=2, rdps=0.4, hp5=0.5, health=0.05, spi=0.05, haste=6, expertise=9, armorPen=3},
+    },
+    bands = {
+      assassination = {
+        {from=1, upTo=19, w={agi=1, ap=0.59, armor=0.0075, crit=1.7, dodge=0.24, dps=6.2, health=0.0063, hit=1.6, spi=0.18, sta=0.095, str=0.59}},
+        {from=20, upTo=29, w={agi=1, ap=0.55, armor=0.017, crit=2.5, dodge=0.88, dps=5.4, health=0.0207, hit=2.8, spi=0.46, sta=0.31, str=0.55}},
+        {from=30, upTo=39, w={agi=1, ap=0.52, armor=0.024, crit=3.1, dodge=1.6, dps=4.5, health=0.0327, hit=3.6, spi=0.45, sta=0.49, str=0.52}},
+        {from=40, upTo=49, w={agi=1, ap=0.47, armor=0.028, crit=4.6, dodge=2.2, dps=3.5, health=0.034, hit=4.9, spi=0.52, sta=0.51, str=0.47}},
+        {from=50, upTo=59, w={agi=1, ap=0.45, armor=0.032, crit=5.8, dodge=3, dps=3.5, health=0.0427, hit=5.5, spi=0.37, sta=0.64, str=0.46}},
+        {from=60, upTo=60, w={agi=1, ap=0.64, crit=10, dps=4.5, health=0.0133, hit=9.4, sta=0.2, str=0.62}},
+      },
+      combat = {
+        {from=1, upTo=19, w={agi=1, ap=0.62, armor=0.0035, crit=1.7, dodge=0.15, dps=7, health=0.0032, hit=1.4, spi=0.12, sta=0.048, str=0.61}},
+        {from=20, upTo=29, w={agi=1, ap=0.61, armor=0.0085, crit=2.8, dodge=0.48, dps=6.9, health=0.0067, hit=2.2, spi=0.29, sta=0.1, str=0.61}},
+        {from=30, upTo=39, w={agi=1, ap=0.65, armor=0.005, crit=4.2, dodge=0.45, dps=6.5, health=0.0024, hit=3.1, spi=0.23, sta=0.036, str=0.64}},
+        {from=40, upTo=49, w={agi=1, ap=0.63, armor=0.009, crit=5.6, dodge=0.8, dps=5.4, health=0.006, hit=4.1, spi=0.39, sta=0.09, str=0.63}},
+        {from=50, upTo=59, w={agi=1, ap=0.58, armor=0.014, crit=6.9, dodge=1.5, dps=5.2, health=0.0127, hit=4.9, spi=0.32, sta=0.19, str=0.58}},
+        {from=60, upTo=60, w={agi=1, ap=0.68, crit=10, dps=5.9, health=0.0133, hit=7.9, sta=0.2, str=0.68}},
+      },
+      subtlety = {
+        {from=1, upTo=19, w={agi=1, ap=0.58, armor=0.0065, crit=1.7, dodge=0.23, dps=6.1, health=0.006, hit=1.6, spi=0.18, sta=0.09, str=0.59}},
+        {from=20, upTo=29, w={agi=1, ap=0.6, armor=0.013, crit=2.5, dodge=0.65, dps=6.4, health=0.016, hit=2.9, spi=0.34, sta=0.24, str=0.6}},
+        {from=30, upTo=39, w={agi=1, ap=0.61, armor=0.019, crit=3.2, dodge=1.1, dps=6.1, health=0.0207, hit=3.3, spi=0.33, sta=0.31, str=0.6}},
+        {from=40, upTo=49, w={agi=1, ap=0.57, armor=0.019, crit=4.4, dodge=1.8, dps=5.6, health=0.024, hit=3.9, spi=0.33, sta=0.36, str=0.56}},
+        {from=50, upTo=59, w={agi=1, ap=0.57, armor=0.017, crit=5.9, dodge=2, dps=5.7, health=0.0213, hit=4.7, spi=0.28, sta=0.32, str=0.57}},
+        {from=60, upTo=60, w={agi=1, ap=0.74, crit=9.3, dps=7.8, health=0.0133, hit=7.7, sta=0.2, str=0.74}},
+      },
     },
     quests = {
       {id="blade-of-cunning", title="Blade of Cunning", min=10, max=12, why="A dagger at 10 from your home town's rogue quests.", faction="Alliance", ends={{q=2242, races={"nightelf"}}, {q=2239, races={"dwarf", "gnome"}}, {q=2206, races={"human", "skyborne"}}}},
@@ -734,6 +830,32 @@ ns.CLASS_DATA = {
       holy = {int=1, spi=0.85, heal=0.7, sp=0.3, mp5=2.2, sta=0.45, spellCrit=6, rdps=2, armor=0.005, mana=0.06, health=0.05, haste=3.6},
       shadow = {int=0.85, spi=0.9, sta=0.65, sp=1, spShadow=1, spellHit=9, spellCrit=3, mp5=1.8, rdps=3, heal=0.05, armor=0.005, mana=0.05, health=0.06, haste=4},
     },
+    bands = {
+      discipline = {
+        {from=1, upTo=19, w={heal=1, health=0.0167, int=1.8, mana=0.11, mp5=1.7, spellCrit=1.2, spi=0.2, sta=0.25}},
+        {from=20, upTo=29, w={heal=1, health=0.0167, int=2.2, mana=0.13, mp5=2, spellCrit=2.6, spi=0.52, sta=0.25}},
+        {from=30, upTo=39, w={heal=1, health=0.0167, int=2.5, mana=0.14, mp5=2.1, spellCrit=4.2, spi=0.81, sta=0.25}},
+        {from=40, upTo=49, w={heal=1, health=0.0167, int=2.5, mana=0.15, mp5=2.2, spellCrit=4.6, spi=0.84, sta=0.25}},
+        {from=50, upTo=59, w={heal=1, health=0.0167, int=2.7, mana=0.16, mp5=2.4, spellCrit=2.3, spi=0.93, sta=0.25}},
+        {from=60, upTo=60, w={heal=1, health=0.0167, int=3.4, mana=0.2, mp5=3, spellCrit=5.9, spi=1.2, sta=0.25}},
+      },
+      holy = {
+        {from=1, upTo=19, w={heal=1, health=0.0167, int=1.8, mana=0.11, mp5=1.7, spellCrit=1.2, spi=0.2, sta=0.25}},
+        {from=20, upTo=29, w={heal=1, health=0.0167, int=2.3, mana=0.14, mp5=2.2, spellCrit=2.3, spi=0.41, sta=0.25}},
+        {from=30, upTo=39, w={heal=1, health=0.0167, int=2.8, mana=0.18, mp5=2.7, spellCrit=4.4, spi=0.52, sta=0.25}},
+        {from=40, upTo=49, w={heal=1, health=0.0167, int=2, mana=0.13, mp5=1.9, spellCrit=3.9, spi=0.56, sta=0.25}},
+        {from=50, upTo=59, w={heal=1, health=0.0167, int=2.3, mana=0.15, mp5=2.2, spellCrit=5.9, spi=0.87, sta=0.25}},
+        {from=60, upTo=60, w={heal=1, health=0.0167, int=1.9, mana=0.12, mp5=1.8, spellCrit=4.1, spi=0.95, sta=0.25}},
+      },
+      shadow = {
+        {from=1, upTo=19, w={armor=0.011, health=0.05, int=0.08, mp5=0.17, rdps=8.1, sp=1, spShadow=1, spellCrit=0.9, spellHit=0.99, spi=0.075, sta=0.75}},
+        {from=20, upTo=29, w={armor=0.021, health=0.0347, int=0.019, mp5=0.1, rdps=7.1, sp=1, spShadow=1, spellCrit=1.6, spellHit=1.7, spi=0.22, sta=0.52}},
+        {from=30, upTo=39, w={armor=0.011, health=0.028, int=0.13, mana=0.006, mp5=0.68, rdps=5.8, sp=1, spShadow=1, spellCrit=2.2, spellHit=4, spi=0.44, sta=0.42}},
+        {from=40, upTo=49, w={armor=0.012, health=0.0063, int=0.34, mana=0.021, mp5=1.6, rdps=0.11, sp=1, spShadow=1, spellCrit=4.4, spi=0.78, sta=0.094}},
+        {from=50, upTo=59, w={armor=0.0045, health=0.008, int=0.29, mana=0.015, mp5=1.7, rdps=0.06, sp=1, spShadow=1, spellCrit=5.5, spellHit=0.26, spi=0.9, sta=0.12}},
+        {from=60, upTo=60, w={health=0.0133, int=0.14, sp=1, spShadow=1, spellCrit=7.4, spellHit=0.69, sta=0.2}},
+      },
+    },
     quests = {
       {id="priest-robes", title="Priest Robes at 5", min=5, max=6, why="A free uncommon robe at 5: heal and fortify a wounded guard near your first town.", faction="Alliance", races={"human", "dwarf", "gnome", "nightelf"}, ends={{q=5621, races={"nightelf"}}, {q=5625, races={"dwarf", "gnome"}}, {q=5624, races={"human"}}}},
       {id="priest-robes", title="Priest Robes at 5", min=5, max=6, why="A free uncommon robe at 5: heal and fortify a wounded guard near your first town.", faction="Horde", races={"troll", "scourge"}, ends={{q=5650, races={"scourge"}}, {q=5648, races={"troll"}}}},
@@ -917,6 +1039,32 @@ ns.CLASS_DATA = {
       enhancement = {str=1, agi=0.7, ap=0.5, crit=9, hit=9, dps=7, sta=0.5, int=0.35, spi=0.15, armor=0.02, mp5=1, sp=0.15, spNature=0.15, block=0.3, health=0.05, mana=0.02, haste=5.4, expertise=8.1, armorPen=2.7},
       restoration = {int=1, heal=0.7, mp5=2.4, spi=0.35, sta=0.45, spellCrit=6, sp=0.1, armor=0.005, dps=0.5, mana=0.06, health=0.05, haste=3.6},
     },
+    bands = {
+      elemental = {
+        {from=1, upTo=19, w={agi=0.013, ap=0.022, armor=0.0025, crit=0.068, dps=0.32, health=0.0035, hit=0.073, int=0.086, mana=0.0075, mp5=0.72, sp=1, spNature=0.91, spellCrit=0.34, spellHit=0.93, spi=0.23, sta=0.053, str=0.044}},
+        {from=20, upTo=29, w={agi=0.034, ap=0.03, armor=0.0065, crit=0.16, dps=0.43, health=0.0167, hit=0.18, int=0.068, mana=0.0045, mp5=0.67, sp=1, spNature=0.89, spellCrit=0.7, spellHit=1.9, spi=0.22, sta=0.25, str=0.06}},
+        {from=30, upTo=39, w={agi=0.024, ap=0.022, armor=0.004, crit=0.12, dps=0.3, health=0.003, hit=0.18, int=0.21, mana=0.014, mp5=0.93, sp=1, spNature=0.87, spellCrit=1.2, spellHit=3.3, spi=0.31, sta=0.045, str=0.044}},
+        {from=40, upTo=49, w={agi=0.022, ap=0.017, armor=0.004, crit=0.12, dps=0.24, health=0.0049, hit=0.045, int=0.32, mana=0.018, mp5=1.6, sp=1, spNature=0.89, spellCrit=3.6, spi=0.47, sta=0.073, str=0.035}},
+        {from=50, upTo=59, w={agi=0.026, ap=0.007, armor=0.009, crit=0.061, dps=0.1, health=0.018, int=0.17, mana=0.008, mp5=1.1, sp=1, spNature=0.9, spellCrit=4.9, spi=0.57, sta=0.27, str=0.014}},
+        {from=60, upTo=60, w={ap=0.008, crit=0.04, dps=0.084, health=0.0133, int=0.15, sp=1, spNature=0.87, spellCrit=7, sta=0.2, str=0.015}},
+      },
+      enhancement = {
+        {from=1, upTo=19, w={agi=0.22, ap=0.5, armor=0.0005, crit=1.9, dps=7.1, health=0.0006, hit=2.3, int=0.81, mp5=2.9, sp=1.2, spNature=1, spellCrit=0.55, spellHit=1.6, spi=0.87, sta=0.0095, str=1}},
+        {from=20, upTo=29, w={agi=0.43, ap=0.5, armor=0.041, crit=3, dps=7, health=0.0467, hit=3.6, int=0.78, mp5=1.8, sp=1.2, spNature=0.92, spellCrit=1, spellHit=2.7, spi=0.66, sta=0.7, str=1}},
+        {from=30, upTo=39, w={agi=0.73, ap=0.5, armor=0.027, crit=5.1, dps=6.8, health=0.0173, hit=5.1, int=0.65, mp5=0.88, sp=0.84, spNature=0.54, spellCrit=1.2, spellHit=4.2, spi=1.4, sta=0.26, str=1}},
+        {from=40, upTo=49, w={agi=0.61, ap=0.5, armor=0.008, crit=8, dps=6.7, health=0.008, hit=9.6, int=1.1, mp5=3.9, sp=0.99, spNature=0.72, spellCrit=2, spi=1.6, sta=0.12, str=1}},
+        {from=50, upTo=59, w={agi=0.81, ap=0.5, armor=0.022, crit=10, dps=6.8, health=0.0233, hit=12, int=1.1, mp5=3.1, sp=1.1, spNature=0.84, spellCrit=4.1, spi=1.6, sta=0.35, str=1}},
+        {from=60, upTo=60, w={agi=0.98, ap=0.5, crit=10, dps=7, health=0.0133, hit=14, int=0.95, sp=1.1, spNature=0.73, spellCrit=7.6, sta=0.2, str=1}},
+      },
+      restoration = {
+        {from=1, upTo=19, w={heal=1, health=0.0167, int=1.6, mana=0.1, mp5=1.5, spellCrit=1.1, spi=0.21, sta=0.25}},
+        {from=20, upTo=29, w={heal=1, health=0.0167, int=1.8, mana=0.11, mp5=1.7, spellCrit=2.4, spi=0.55, sta=0.25}},
+        {from=30, upTo=39, w={heal=1, health=0.0167, int=2, mana=0.12, mp5=1.8, spellCrit=4.1, spi=0.65, sta=0.25}},
+        {from=40, upTo=49, w={heal=1, health=0.0167, int=2.1, mana=0.13, mp5=2, spellCrit=5.1, spi=0.7, sta=0.25}},
+        {from=50, upTo=59, w={heal=1, health=0.0167, int=2.6, mana=0.17, mp5=2.4, spellCrit=7.9, spi=0.9, sta=0.25}},
+        {from=60, upTo=60, w={heal=1, health=0.0167, int=3.1, mana=0.2, mp5=2.9, spellCrit=11, spi=1.1, sta=0.25}},
+      },
+    },
     quests = {
       {id="call-of-earth", title="Call of Earth", min=4, max=5, why="Your Earth Totem: without it no earth totem can be cast. Stoneskin Totem comes with it at level 4.", faction="Alliance", spells={8071}, gear=true, ends={{q=94375}}},
       {id="call-of-earth", title="Call of Earth", min=4, max=5, why="Your Earth Totem: without it no earth totem can be cast. Stoneskin Totem comes with it at level 4.", faction="Horde", spells={8071}, gear=true, ends={{q=92468, races={"skyborne"}}, {q=1521, races={"tauren"}}, {q=1518, races={"orc", "troll"}}}},
@@ -1099,6 +1247,32 @@ ns.CLASS_DATA = {
       arcane = {int=1, sp=1.1, spArcane=1.1, spFire=0.4, spFrost=0.4, spellCrit=7, spellHit=9, spi=0.55, sta=0.55, mp5=1.8, rdps=1.5, armor=0.005, mana=0.07, health=0.05, haste=5.6},
       fire = {int=0.9, sp=1.1, spFire=1.1, spFrost=0.2, spArcane=0.2, spellCrit=9, spellHit=9, spi=0.5, sta=0.55, mp5=1.6, rdps=1.5, armor=0.005, mana=0.06, health=0.05, haste=7.2},
       frost = {int=0.9, sp=1.1, spFrost=1.1, spFire=0.2, spArcane=0.2, spellCrit=6, spellHit=9, spi=0.6, sta=0.6, mp5=1.8, rdps=1.5, armor=0.005, mana=0.06, health=0.06, haste=4.8},
+    },
+    bands = {
+      arcane = {
+        {from=1, upTo=19, w={armor=0.0005, health=0.0013, int=0.13, mana=0.004, mp5=1.1, rdps=0.7, sp=1.4, spArcane=1, spellCrit=0.71, spellHit=0.6, spi=0.42, sta=0.019}},
+        {from=20, upTo=29, w={health=0.0133, int=0.32, mp5=0.88, rdps=0.32, sp=1.1, spArcane=1, spellCrit=0.93, spellHit=0.74, spi=0.36, sta=0.2}},
+        {from=30, upTo=39, w={armor=0.009, health=0.0287, int=0.52, mana=0.015, mp5=1.3, rdps=0.077, sp=1, spArcane=1, spellCrit=2.1, spi=0.67, sta=0.43}},
+        {from=40, upTo=49, w={armor=0.008, health=0.0273, int=0.59, mana=0.023, mp5=1.5, rdps=0.083, sp=1, spArcane=1, spellCrit=3.4, spi=0.74, sta=0.41}},
+        {from=50, upTo=59, w={armor=0.015, health=0.0273, int=0.71, mana=0.026, mp5=1.6, rdps=0.23, sp=1, spArcane=1, spellCrit=5.1, spi=0.76, sta=0.41}},
+        {from=60, upTo=60, w={health=0.0133, int=1.9, mp5=0.068, rdps=0.035, sp=1, spArcane=1, spellCrit=7.3, spi=0.04, sta=0.2}},
+      },
+      fire = {
+        {from=1, upTo=19, w={armor=0.005, health=0.0051, int=0.084, mana=0.0035, mp5=0.49, rdps=0.78, sp=1, spFire=1, spellCrit=0.42, spellHit=0.68, spi=0.17, sta=0.077}},
+        {from=20, upTo=29, w={armor=0.02, health=0.0347, mana=0.0085, mp5=0.38, rdps=0.77, sp=1, spFire=1, spellCrit=1, spellHit=0.55, spi=0.19, sta=0.52}},
+        {from=30, upTo=39, w={armor=0.036, health=0.0527, mp5=0.34, rdps=0.42, sp=1, spFire=1, spellCrit=2.2, spellHit=0.87, spi=0.17, sta=0.79}},
+        {from=40, upTo=49, w={armor=0.035, health=0.0667, int=0.2, mana=0.012, mp5=0.67, rdps=0.45, sp=1.1, spFire=1, spellCrit=2.8, spellHit=1.5, spi=0.23, sta=1}},
+        {from=50, upTo=59, w={armor=0.031, health=0.062, int=0.29, mana=0.017, mp5=0.78, rdps=0.53, sp=1.1, spFire=1, spellCrit=3.5, spellHit=0.99, spi=0.26, sta=0.93}},
+        {from=60, upTo=60, w={health=0.0133, int=0.4, mp5=0.11, rdps=0.068, sp=1.1, spFire=1, spellCrit=5.9, spellHit=4, spi=0.034, sta=0.2}},
+      },
+      frost = {
+        {from=1, upTo=19, w={armor=0.004, health=0.0127, int=0.037, mp5=0.32, rdps=0.8, sp=1.1, spFrost=1, spellCrit=0.45, spellHit=0.48, spi=0.13, sta=0.19}},
+        {from=20, upTo=29, w={armor=0.011, health=0.0147, int=0.028, mp5=0.34, rdps=0.56, sp=1, spFrost=1, spellCrit=0.99, spi=0.16, sta=0.22}},
+        {from=30, upTo=39, w={armor=0.016, health=0.032, int=0.12, mana=0.004, mp5=0.79, rdps=1.2, sp=1, spFrost=1, spellCrit=2.1, spi=0.27, sta=0.48}},
+        {from=40, upTo=49, w={armor=0.009, health=0.0087, int=0.33, mana=0.018, mp5=1.4, rdps=0.92, sp=1, spFrost=1, spellCrit=3.8, spi=0.6, sta=0.13}},
+        {from=50, upTo=59, w={armor=0.009, health=0.0073, int=0.37, mana=0.02, mp5=1.8, rdps=0.63, sp=1.1, spFrost=1, spellCrit=5.1, spi=0.58, sta=0.11}},
+        {from=60, upTo=60, w={health=0.0133, int=0.72, sp=1.5, spFrost=1, spellCrit=8.5, sta=0.2}},
+      },
     },
     quests = {
       {id="ju-ju-heaps", title="Ley or Arcane Staff or Orb", min=10, max=12, why="A staff or an off-hand orb at 10: Orcs and Trolls on the Echo Isles, the Undead at a Tirisfal farm.", faction="Horde", ends={{q=1882, races={"scourge", "troll"}}, {q=1884, races={"orc", "troll", "scourge"}}}},
@@ -1287,6 +1461,32 @@ ns.CLASS_DATA = {
       demonology = {sta=1, int=0.75, spi=0.55, sp=0.85, spShadow=0.85, spFire=0.2, spellHit=8, spellCrit=3, mp5=1, rdps=2, armor=0.005, health=0.1, mana=0.05, haste=4},
       destruction = {sta=0.7, int=0.85, spi=0.4, sp=1, spShadow=0.8, spFire=0.6, spellHit=9, spellCrit=7, mp5=1, rdps=2, armor=0.005, health=0.07, mana=0.05, haste=5.6},
     },
+    bands = {
+      affliction = {
+        {from=1, upTo=19, w={armor=0.0045, health=0.0307, int=0.22, mana=0.018, mp5=0.13, rdps=3.4, sp=1.2, spShadow=1, spellCrit=1.5, spellHit=0.52, spi=0.048, sta=0.46}},
+        {from=20, upTo=29, w={armor=0.0035, health=0.0147, int=0.1, mp5=0.044, rdps=3.1, sp=1.2, spShadow=1, spellCrit=2.6, spellHit=0.62, spi=0.033, sta=0.22}},
+        {from=30, upTo=39, w={armor=0.001, health=0.0133, int=0.086, mp5=0.3, rdps=3.4, sp=1.2, spShadow=1, spellCrit=3.3, spellHit=0.61, spi=0.063, sta=0.2}},
+        {from=40, upTo=49, w={health=0.0087, int=0.1, mp5=0.4, rdps=0.37, sp=1.1, spShadow=1, spellCrit=3.1, spellHit=0.49, spi=0.2, sta=0.13}},
+        {from=50, upTo=59, w={health=0.0052, int=0.094, mp5=0.18, rdps=0.41, sp=1.1, spShadow=1, spellCrit=4.3, spellHit=0.55, spi=0.097, sta=0.078}},
+        {from=60, upTo=60, w={health=0.0133, int=0.14, mana=0.005, mp5=0.051, rdps=0.09, sp=1, spShadow=1, spellCrit=3.6, spellHit=1.1, spi=0.048, sta=0.2}},
+      },
+      demonology = {
+        {from=1, upTo=19, w={armor=0.003, health=0.0147, int=0.17, mana=0.0085, mp5=0.095, rdps=0.18, sp=1, spFire=0.27, spShadow=0.73, spellCrit=0.8, spellHit=0.29, spi=0.043, sta=0.22}},
+        {from=20, upTo=29, w={armor=0.01, health=0.0207, int=0.24, mp5=0.22, rdps=0.37, sp=1, spFire=0.44, spShadow=0.55, spellCrit=1.2, spellHit=0.83, spi=0.11, sta=0.31}},
+        {from=30, upTo=39, w={armor=0.013, health=0.0207, int=0.28, mana=0.012, mp5=0.63, rdps=0.52, sp=1, spFire=0.54, spShadow=0.45, spellCrit=1.8, spellHit=2.5, spi=0.29, sta=0.31}},
+        {from=40, upTo=49, w={armor=0.019, health=0.0393, int=0.22, mana=0.008, mp5=1.2, rdps=0.38, sp=1, spFire=0.34, spShadow=0.66, spellCrit=2.2, spellHit=4, spi=0.41, sta=0.59}},
+        {from=50, upTo=59, w={armor=0.017, health=0.036, int=0.23, mana=0.0085, mp5=0.93, rdps=0.36, sp=1, spFire=0.3, spShadow=0.69, spellCrit=3.2, spellHit=0.83, spi=0.29, sta=0.54}},
+        {from=60, upTo=60, w={health=0.0133, int=0.086, sp=1, spFire=0.4, spShadow=0.6, spellCrit=3.7, spellHit=1, spi=0.055, sta=0.2}},
+      },
+      destruction = {
+        {from=1, upTo=19, w={armor=0.003, health=0.0127, int=0.084, rdps=0.38, sp=1, spFire=0.26, spShadow=0.69, spellCrit=0.8, spi=0.0085, sta=0.19}},
+        {from=20, upTo=29, w={armor=0.003, health=0.0087, int=0.12, mana=0.01, mp5=0.33, rdps=0.26, sp=1, spFire=0.26, spShadow=0.77, spellCrit=1.4, spellHit=0.33, spi=0.19, sta=0.13}},
+        {from=30, upTo=39, w={health=0.0037, int=0.025, mp5=0.7, rdps=0.17, sp=1, spFire=0.6, spShadow=0.42, spellCrit=2.9, spellHit=0.46, spi=0.32, sta=0.056}},
+        {from=40, upTo=49, w={health=0.007, int=0.14, mana=0.007, mp5=0.55, rdps=0.33, sp=1, spFire=0.84, spShadow=0.19, spellCrit=3, spellHit=0.4, spi=0.33}},
+        {from=50, upTo=59, w={health=0.0107, int=0.12, mp5=0.64, rdps=0.35, sp=1, spFire=0.7, spShadow=0.29, spellCrit=3.7, spellHit=0.33, spi=0.19, sta=0.16}},
+        {from=60, upTo=60, w={health=0.0133, int=0.093, mana=0.014, rdps=0.002, sp=1, spFire=0.65, spShadow=0.36, spellCrit=7.9, spellHit=2.4, sta=0.2}},
+      },
+    },
     quests = {
       {id="imp", title="Imp", min=1, max=4, why="Your first demon at level 1-4: the imp, from your start zone's warlock trainer.", faction="Alliance", spells={688}, ends={{q=1599, races={"gnome"}}, {q=1598, races={"human"}}}},
       {id="imp", title="Imp", min=1, max=4, why="Your first demon at level 1-4: the imp, with a starter blade or staff for Orcs and Trolls.", faction="Horde", spells={688}, gear=true, ends={{q=1470, races={"scourge"}}, {q=1499, races={"orc", "troll"}}}},
@@ -1474,6 +1674,32 @@ ns.CLASS_DATA = {
       balance = {int=1, sp=0.9, spNature=0.9, spArcane=0.7, spellCrit=6, spellHit=8, spi=0.5, sta=0.5, mp5=2, heal=0.1, armor=0.005, mana=0.06, health=0.05, haste=4.8},
       feral = {str=1, agi=1, ap=0.5, crit=9, hit=9, sta=0.65, armor=0.04, defense=0.4, dodge=6, int=0.2, spi=0.15, hp5=0.5, health=0.07, haste=5.4, expertise=8.1, armorPen=2.7},
       restoration = {int=1, heal=0.7, spi=0.65, mp5=2.2, sta=0.45, spellCrit=4, sp=0.1, armor=0.005, mana=0.06, health=0.05, haste=2.4},
+    },
+    bands = {
+      balance = {
+        {from=1, upTo=19, w={armor=0.025, health=0.0267, int=0.15, mana=0.024, mp5=0.5, sp=1, spArcane=0.2, spNature=0.8, spellCrit=0.34, spellHit=0.71, spi=0.054, sta=0.4}},
+        {from=20, upTo=29, w={armor=0.011, health=0.0133, int=0.036, mp5=0.23, sp=1, spArcane=0.9, spNature=0.085, spellCrit=0.79, spi=0.15, sta=0.2}},
+        {from=30, upTo=39, w={armor=0.004, health=0.0057, int=0.16, mana=0.011, mp5=0.38, sp=1, spArcane=0.63, spNature=0.29, spellCrit=1.3, spi=0.13, sta=0.086}},
+        {from=40, upTo=49, w={armor=0.011, health=0.0073, int=0.15, mana=0.006, mp5=0.58, sp=1, spArcane=0.66, spNature=0.36, spellCrit=2.3, spi=0.17, sta=0.11}},
+        {from=50, upTo=59, w={armor=0.01, health=0.0087, int=0.1, mana=0.0035, mp5=0.56, sp=1, spArcane=0.58, spNature=0.42, spellCrit=2.8, spi=0.24, sta=0.13}},
+        {from=60, upTo=60, w={health=0.0133, int=0.12, mana=0.005, mp5=0.085, sp=1, spArcane=0.77, spNature=0.25, spellCrit=4.6, spellHit=3.7, spi=0.027, sta=0.2}},
+      },
+      feral = {
+        {from=1, upTo=19, w={agi=0.24, ap=0.5, armor=0.05, crit=1.6, dodge=0.57, dps=7.1, health=0.026, hit=2.1, int=0.28, mp5=0.56, spi=0.64, sta=0.39, str=1}},
+        {from=20, upTo=29, w={agi=0.78, ap=0.5, armor=0.019, crit=2.9, dodge=0.73, dps=5.9, hit=2.2, int=0.036, mp5=0.12, spi=0.43, str=1}},
+        {from=30, upTo=39, w={agi=0.94, ap=0.5, armor=0.017, crit=5, dodge=0.8, dps=5.3, hit=3.2, int=0.017, mp5=0.15, spi=0.4, str=1}},
+        {from=40, upTo=49, w={agi=1.2, ap=0.5, armor=0.027, crit=7.2, dodge=1.7, dps=4.9, health=0.0407, hit=4.4, mp5=0.86, spi=0.52, sta=0.61, str=1}},
+        {from=50, upTo=59, w={agi=1.2, ap=0.45, armor=0.034, crit=9.5, dodge=2.3, dps=4.3, health=0.0633, hit=4.9, mp5=0.79, spi=0.47, sta=0.95, str=1}},
+        {from=60, upTo=60, w={agi=0.95, ap=0.46, crit=10, dps=4, health=0.0133, hit=2, int=0.086, mp5=0.041, sta=0.2, str=1}},
+      },
+      restoration = {
+        {from=1, upTo=19, w={heal=1, health=0.0167, int=1.8, mana=0.11, mp5=1.7, spellCrit=1.1, spi=0.28, sta=0.25}},
+        {from=20, upTo=29, w={heal=1, health=0.0167, int=2.1, mana=0.13, mp5=2, spellCrit=2.1, spi=0.58, sta=0.25}},
+        {from=30, upTo=39, w={heal=1, health=0.0167, int=2.3, mana=0.14, mp5=2.2, spellCrit=3.2, spi=0.85, sta=0.25}},
+        {from=40, upTo=49, w={heal=1, health=0.0167, int=1.3, mana=0.083, mp5=1.2, spellCrit=3.1, spi=1.6, sta=0.25}},
+        {from=50, upTo=59, w={heal=1, health=0.0167, int=1.5, mana=0.094, mp5=1.4, spellCrit=3, spi=1.8, sta=0.25}},
+        {from=60, upTo=60, w={heal=1, health=0.0167, int=1.5, mana=0.098, mp5=1.5, spellCrit=3.1, spi=1.9, sta=0.25}},
+      },
     },
     quests = {
       {id="bear-form", title="Bear Form and Moonglade", min=10, max=12, why="Your tanking form: Forever no longer trains Bear Form, these quests give it. Opens Moonglade too.", spells={5487}, ends={{q=94914}, {q=94912, races={"skyborne"}}, {q=6002, races={"tauren"}}, {q=6001, races={"nightelf"}}}},

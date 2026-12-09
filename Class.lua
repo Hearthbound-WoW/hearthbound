@@ -106,22 +106,55 @@ end
 
 function ns.ForgetSpec() specAt = nil end
 
--- what stats are worth to your spec. Casters and druids have no weight for weapon
--- DPS, but still swing the weapon early on; feral forms hit with the weapon's DPS
+-- What stats are worth to your spec at your level. Where the spec has weights simulated for
+-- WoW Forever by level (ClassData.lua's bands), the band for your level; the stats a band
+-- leaves out (Forever's haste, expertise and armour penetration, ranged weapon DPS...) keep
+-- the spec's own weights - the ones that follow crit or hit scaled with the band's crit or
+-- hit, so a band that weighs crit lower weighs haste lower too. Casters and druids have no
+-- weight for weapon DPS, but still swing the weapon early on; feral forms hit with it.
 local weightsFor = {}
+local FOLLOW = { haste = "crit", armorPen = "crit", expertise = "hit" } -- (a caster's: spellCrit, spellHit)
+
+function ns.SpecBand(key, level)
+    local data = Data()
+    local bands = data and data.bands and data.bands[key]
+    if not bands then return nil end
+    for k, band in ipairs(bands) do
+        if level >= (band.from or 1) and level <= band.upTo then return band, k end
+    end
+    return nil
+end
+
 function ns.SpecWeights()
     local key = ns.PlayerSpec()
     local data = Data()
     local w = data and key and data.weights[key]
     if not w then return nil end
-    local cached = weightsFor[key]
+    local band, n = ns.SpecBand(key, UnitLevel("player") or 1)
+    local cacheKey = key .. ":" .. (n or 0)
+    local cached = weightsFor[cacheKey]
     if cached then return cached end
     cached = {}
     for k, v in pairs(w) do cached[k] = v end
-    if not cached.dps then
-        cached.dps = (key == "feral" and w.ap) and 14 * w.ap or 0.01
+    if band then
+        for k, v in pairs(band.w) do cached[k] = v end
+        for stat, by in pairs(FOLLOW) do
+            local own = w[stat]
+            -- a caster's band weighs spell crit and spell hit instead
+            if not band.w[by] and band.w["spell" .. by:sub(1, 1):upper() .. by:sub(2)] then
+                by = "spell" .. by:sub(1, 1):upper() .. by:sub(2)
+            end
+            if own and not band.w[stat] and w[by] and w[by] > 0 and band.w[by] then
+                cached[stat] = own * band.w[by] / w[by]
+            end
+        end
+        -- (15 health per Stamina on Forever: a band without its own health weight)
+        if not band.w.health and band.w.sta then cached.health = band.w.sta / 15 end
     end
-    weightsFor[key] = cached
+    if not cached.dps then
+        cached.dps = (key == "feral" and cached.ap) and 14 * cached.ap or 0.01
+    end
+    weightsFor[cacheKey] = cached
     return cached
 end
 

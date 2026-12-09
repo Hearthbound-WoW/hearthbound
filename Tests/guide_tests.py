@@ -32,7 +32,7 @@ def real_levels():
     return REAL
 
 
-def fresh(race="Orc", raceId=2, cls="WARRIOR", classId=1, level=1, real=False):
+def fresh(race="Orc", raceId=2, cls="WARRIOR", classId=1, level=1, real=False, route="Tests/fixtures/GuideData_Forever.lua"):
     L = LuaRuntime(unpack_returned_tuples=True)
     L.execute(open(SP + "harness.lua", encoding="utf-8").read())
     W = L.globals().W
@@ -42,7 +42,7 @@ def fresh(race="Orc", raceId=2, cls="WARRIOR", classId=1, level=1, real=False):
         W.questLevels = L.table_from(ql)
         W.requiredLevels = L.table_from(rl)
         W.prereqs = L.table_from({q: L.table_from(dict(enumerate(v, 1))) for q, v in pre.items()})
-    W.load(ADDON + "Tests/fixtures/GuideData_Forever.lua")
+    W.load(ADDON + route)
     W.load(ADDON + "Guide.lua")
     ns = L.globals().HARNESS_NS
     for fn in ns.inits.values():
@@ -698,5 +698,27 @@ for _ in range(10):
 dt = (time.time() - t0) / 10
 print("   one evaluation: %.1f ms" % (dt * 1000))
 check("an evaluation takes under 30 ms (outside the game)", dt < 0.03, dt)
+# Jumps ahead: a detour the route makes only for those carrying its quest
+JUMPS = "Tests/fixtures/GuideData_Jumps.lua"
+L, W, ns = fresh(route=JUMPS)
+accept(L, W, 4641)
+c = cur(ns)
+check("jump: without the detour's quest, the route jumps straight to where it lands", c and c[0] == "A" and c[1] == 902, c)
+L, W, ns = fresh(route=JUMPS)
+accept(L, W, 900)
+accept(L, W, 4641)
+c = cur(ns)
+check("...carrying it, the route takes the detour", c and c[0] == "F" and c[3] == 2, c)
+W.log[900] = None
+W.tick()
+c = cur(ns)
+check("...and keeps to it once it has started, even when that quest goes", c and c[3] in (2, 3), c)
+L, W, ns = fresh(route=JUMPS)
+accept(L, W, 4641)
+ns.GuidePick(3)
+W.tick()
+c = cur(ns)
+check("a detour the route jumped: picking one of its steps puts you back on it", c and c[0] == "A" and c[1] == 901, c)
+
 print()
 print("FAILED:" if fails else "ALL PASSED", fails)

@@ -8,6 +8,7 @@ ns.defaults = {
     xpScale = 1,
     showTrainer = true,
     showUpcoming = true,
+    trainerPlan = true, -- the training plan beside the class trainer window (Trainer.lua)
     upcomingLevels = 3,
     showQuests = true,
     showGear = true,

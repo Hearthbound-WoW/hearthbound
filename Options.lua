@@ -398,6 +398,8 @@ local function BuildSettingsPage(page)
         "Rates your zone for your level and suggests where to go, using zone level ranges and the quests you carry.")
     col:Check("Dungeon suggestions", "showDungeons",
         "Under Where next: the dungeons that suit your level, including WoW Forever's nine new ones.")
+    col:Check("Training plan", "trainerPlan",
+        "Beside the class trainer: what to buy now, what can wait (new ranks of spells you don't keep on your bars) and what your next visits will cost.")
     col:Check("Upcoming skills", "showUpcoming", "Skills unlocking in your next few levels - something to look forward to.")
     col:Slider("Upcoming levels shown", "upcomingLevels", "How many future levels to list.", 1, 6, 1, "%d")
     col:Check("Class quests", "showQuests", "Reminders for your class's quest chains when your level reaches them: spells, pets, forms, totems and weapons.")

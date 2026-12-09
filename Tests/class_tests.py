@@ -302,6 +302,29 @@ check("a balance druid values intellect over it", pick == "robe", pick)
 pick, why = reward("MAGE", ["plate", "axe"])
 check("nothing a mage can use: it picks what sells best", why == "sell", (pick, why))
 
+# 5b. weights by level: the band simulated for your level, Forever's own ratings scaled with it
+def weights(cls, level, spec=None):
+    L, ns, fire, _ = play(cls, level=level)
+    if spec:
+        L.globals().SlashCmdList.HEARTHBOUND("spec " + spec)
+    w = ns.SpecWeights()
+    return {k: w[k] for k in w}, ns
+
+
+w15, ns_ = weights("WARRIOR", 15, "arms")
+band = ns_.SpecBand("arms", 15)[0]
+w45, _ = weights("WARRIOR", 45, "arms")
+check("weights by level: a level 15 arms warrior scores with the band for 1-19", band and band["from"] == 1 and band.upTo == 19
+      and abs(w15["crit"] - band.w.crit) < 1e-9 and abs(w15["spi"] - band.w.spi) < 1e-9, (w15.get("crit"), w15.get("spi")))
+check("...and at 45 with another band", abs(w45["crit"] - w15["crit"]) > 0.5, (w15["crit"], w45["crit"]))
+check("...haste, which no band weighs, follows the band's crit", abs(w15["haste"] - 6 * band.w.crit / 10) < 1e-6, w15.get("haste"))
+wp45, _ = weights("WARRIOR", 45, "protection")
+wp60, _ = weights("WARRIOR", 60, "protection")
+check("a protection warrior levels with tank weights (stamina first), not the damage simulation", wp45["sta"] == 1 and wp45["dodge"] == 12, wp45)
+check("...and at 60 takes the simulated tanking band", abs(wp60["dodge"] - 4.3) < 1e-9 and abs(wp60["block"] - 1.4) < 1e-9, wp60)
+wm, _ = weights("MAGE", 30)
+check("a mage's band weighs spell power, and haste follows its spell crit", wm.get("sp") == 1 and wm.get("haste", 0) > 0, wm)
+
 # 6. supplies: what your class runs on
 BAGS = """
 BAG = {}

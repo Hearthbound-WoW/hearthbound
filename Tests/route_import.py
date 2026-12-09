@@ -411,7 +411,7 @@ def lua(v):
 
 FIELD_ORDER = ["t", "q", "obj", "name", "text", "gv", "gw", "optional", "group", "foreverOnly", "z", "x", "y", "target",
                "note", "tip", "races", "classes", "lvlBelow", "lvlMin", "moneyMin", "noSkill", "skill", "skillMin", "rep", "notKnown", "turnedIn", "notTurnedIn", "notOnQuest", "notReady", "available", "hasAtLeast", "inZone", "notInZone", "taxi", "notTaxi", "direct", "bound", "notBound", "onQuest", "solo",
-               "ready", "hasBelow", "section", "zoneName", "p", "place", "was"]
+               "ready", "hasBelow", "skipTo", "skipWhen", "section", "zoneName", "p", "place", "was"]
 PLACE_ID = [0]  # each upstream step: one place, its goals shown together
 
 
@@ -429,8 +429,10 @@ def convert(guide, place, out):
         warnings.append(f"{guide['guide']}: unknown zone {zone_name}")
     accepted = set()
     frame = guide.get("coords", "era")
+    labels = []  # labels of steps that came out as nothing (another race's): they go on the next one that does
     for st in guide["steps"]:
         step_only, step_when, along, tip, emitted = [], [], False, None, []
+        jumps = []  # "skipto <label> when <condition>": the route jumps ahead from here when it holds
         # directives first (they apply to the whole step)
         for it in st["items"]:
             if it["verb"] == "only":
@@ -439,6 +441,14 @@ def convert(guide, place, out):
                 step_when.append(it["text"][5:].strip())
             elif it["verb"] == "along":
                 along = True
+            elif it["verb"] == "label" and it["args"]:
+                labels.append(it["args"][0][1])
+            elif it["verb"] == "skipto":
+                m = re.fullmatch(r"skipto\s+(\S+)\s+when\s+(.+)", it["text"].strip())
+                if m:
+                    jumps.append((m.group(1), m.group(2).strip()))
+                else:
+                    warnings.append(f"{guide['guide']}: can't read {it['text']}")
             elif it["verb"] == "tip":
                 tip = it["text"][4:].strip()
             elif it["verb"] == "zone":
@@ -466,7 +476,7 @@ def convert(guide, place, out):
             # die: a deathskip, for those who opt in upstream (never on Hardcore): the next
             # step's arrow gets you there on foot. label, loop: only the upstream engine uses them
             # background: an along step's goals worked over the whole stay (optional here already)
-            if verb in ("only", "tip", "zone", "coords", "when", "along", "background", "label", "loop", "die"):
+            if verb in ("only", "tip", "zone", "coords", "when", "along", "background", "label", "loop", "die", "skipto"):
                 continue
             # positional and modifiers
             pos = args[0][1] if args else None
@@ -717,6 +727,18 @@ def convert(guide, place, out):
         # the step's own name on each of its goals, and its tip on the first
         for e in emitted:
             e["place"] = st["title"]
+        # a jump ahead: on each of the step's goals, with the condition it needs (the first
+        # that holds decides upstream; ours: the first one, the guides here carry just one)
+        if emitted and jumps:
+            if len({j[0] for j in jumps}) > 1:
+                warnings.append(f"{guide['guide']}: several jumps from {st['title']}: the first is kept")
+            cond = when_fields([jumps[0][1]], guide["guide"])
+            cond.pop("_skip", None)
+            for e in emitted:
+                e["_jump"] = (guide["guide"], jumps[0][0], cond)
+        if emitted and labels:
+            emitted[0]["_labels"] = [(guide["guide"], l) for l in labels]
+            labels = []
         if emitted and tip:
             emitted[0]["tip"] = tip
     return out
@@ -894,6 +916,30 @@ def carry_over(path):
     return signature
 
 
+# ------------------------------------------------------------------ jumps: their landing step's number
+# skipTo = N: when the route reaches the step and skipWhen holds, it goes straight on to
+# step N (Guide.lua decides once, as you get there, and keeps to it)
+def resolve_jumps(steps):
+    where = {}
+    for n, s in enumerate(steps, 1):
+        for key in s.pop("_labels", []):
+            where.setdefault(key, n)
+    made = 0
+    for n, s in enumerate(steps, 1):
+        jump = s.pop("_jump", None)
+        if not jump:
+            continue
+        to = where.get((jump[0], jump[1]))
+        if not to or to <= n:
+            warnings.append(f"{jump[0]}: jump to {jump[1]} goes nowhere ahead")
+            continue
+        s["skipTo"], s["skipWhen"] = to, jump[2]
+        made += 1
+    print(f"jumps: {made} steps can jump ahead")
+
+
+resolve_jumps(steps)
+
 if WRITE:
     pack = os.path.join(SRC, "..", "pack.json")
     UPSTREAM = "v" + json.load(open(pack))["version"] if os.path.exists(pack) else "(version not known)"
@@ -921,6 +967,7 @@ if WRITE:
         fh.write("-- available = {Q...}: each can be taken now; inZone/notInZone = the zone you're in / not in;\n")
         fh.write("-- taxi/notTaxi = a flight path you know / don't know.\n")
         fh.write("-- direct = true: a hand-in straight from the giver's window (the quest is never in your log).\n")
+        fh.write("-- skipTo = N, skipWhen = {...}: reaching this step while skipWhen holds, the route jumps to step N.\n")
         fh.write("-- was = N: the step's number in the route this one replaced (your place moves over).\n")
         fh.write("local _, ns = ...\nns.HordeGuides = ns.HordeGuides or {}\nns.HordeGuides.horde = {\n")
         for n, s in enumerate(steps, 1):
