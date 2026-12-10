@@ -227,20 +227,20 @@ end
 -- /hb nearby: walks through each step of the Nearby list, to see which one comes up empty
 function ns.NearbyProbe()
     local P = ns.Print
-    if not (ns.QuestieAvailable and ns.QuestieAvailable()) then return P("Nearby: Questie's database isn't connected.") end
-    P(ns.QuestieReady() and "Nearby: Questie is running." or "Nearby: Questie hasn't finished starting up - using QuestieDB directly.")
+    if not (ns.QuestieAvailable and ns.QuestieAvailable()) then return P("Nearby: the quest database isn't loaded.") end
+    P(ns.QuestieReady() and "Nearby: Questie is running too (its \"!\" list is used)." or "Nearby: using the quest database.")
     local givers = ns.QuestieQuestGivers()
     local st = ns.questieScanStats or {}
     if st.quests then
-        P(format("Nearby: last read of Questie - %d quests, %d named, %d with a giver, %d placed on a map.",
+        P(format("Nearby: last read of the quest database - %d quests, %d named, %d with a giver, %d placed on a map.",
             st.quests, st.named, st.withStarter, st.located))
     end
-    if not givers then return P("Nearby: still reading Questie's quests, try again in a few seconds.") end
+    if not givers then return P("Nearby: still reading the quests, try again in a few seconds.") end
     local shown = ns.QuestieAvailableSet and ns.QuestieAvailableSet()
     local shownCount = 0
     for _ in pairs(shown or {}) do shownCount = shownCount + 1 end
     local list = Candidates() or {}
-    P(format("Nearby: %d quest givers known, Questie shows %d quests on the map, %d you can take (%s).",
+    P(format("Nearby: %d quest givers known, %d shown on Questie's map, %d you can take (%s).",
         #givers, shownCount, #list, shown and "Questie's list" or "own check"))
     local continent, wx, wy = PlayerWorld()
     P(continent and format("Nearby: you are at %.0f, %.0f on continent %s.", wx, wy, tostring(continent))
@@ -276,7 +276,7 @@ function ns.NearbyProbe()
                 end
             end
         end
-        if found == 0 then P(format("   Questie has no quests from your target (NPC %d).", npcId)) end
+        if found == 0 then P(format("   No quests known from your target (NPC %d).", npcId)) end
     end
 end
 
@@ -451,13 +451,13 @@ function ns.RefreshQuestList()
     if state.mode == "available" then
         if not (ns.QuestieAvailable and ns.QuestieAvailable()) then
             results, total = {}, 0
-            emptyText:SetText("Finding quests needs Questie installed.\nIt knows where every quest starts.")
+            emptyText:SetText("The quest database isn't loaded.")
         else
             local found
             found, total = QueryAvailable()
             results = found or {}
             if not found then
-                emptyText:SetText("Reading every quest giver from Questie...")
+                emptyText:SetText("Reading every quest giver...")
             elseif total == 0 then
                 emptyText:SetText("Nothing left to pick up at your level right now.")
             elseif state.filter == "nearby" then

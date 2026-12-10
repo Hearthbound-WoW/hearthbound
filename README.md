@@ -33,9 +33,13 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Guide panel with every zone and section of the route
 - Dungeon journal and Settings buttons along the bottom of the guide window
 - Quests that are new in WoW Forever are marked NEW, and each zone shows how many it has
-- Dungeon runs built into the route: it picks up a dungeon's quests as you pass
-  their givers, sends you in at the right level, then hands them in. Leave out
-  any dungeon (right-click its step, or on its page), or all of them in Settings
+- A guide for every dungeon: pick up its quests (and the quests they need first),
+  go in, do them, hand them in. The route switches to it when it reaches the
+  dungeon, and comes back to the step you left once the quests are handed in.
+  Leave out any dungeon (right-click its step, or on its page), or all of them in Settings
+- A guide for each attunement and key (Shadowforge Key, Scepter of Celebras, Skeleton
+  Key, Seal of Ascension, Molten Core, Onyxia's Lair, Blackwing Lair), opened from the
+  guide's ... menu; << Route goes back to where you were
 - Party sync: party members who have Hearthbound see each other's step, and the
   party leader can bring everyone to the leader's step (`/hb guide sync`).
   Members are asked first, or can choose to follow the leader without asking
@@ -58,16 +62,18 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Objectives nearby, quests ready to hand in, best XP quests, grind spots and
   "where next" zone suggestions
 - Trainer reminders, talent points, weapon skills and class quests
-- A training plan beside the class trainer: what to buy now, what can wait, and
-  what your next visits will cost
 - When grinding to your next level would take over an hour, the dungeon at your
   level whose quests give the most XP
 - Gold tracker, repair warning, food supplies and session goals (`/hb goal 30`)
 
 **Quests**
 - Auto accept / auto hand-in (toggleable per type) and a quest reward picker
-- Quest pins on the world map and minimap, mob tooltips showing quest progress,
-  a quest targets window, and "(Completed)" tags on chat quest links
+- Quest markers on the world map and minimap: ! where you can pick a quest up,
+  ? where one's ready to hand in; hover for each quest's name and level
+- Mob tooltips showing quest progress, a quest targets window, and "(Completed)"
+  tags on chat quest links
+- Its own quest database: quest givers, hand-ins, chains and dungeon quests work
+  without any other quest addon
 - Quest item keep/sell tooltips and a vendor helper that sells greys
 - An optional "don't leave yet" alert when you walk away from quests you could finish (off by default)
 - Completed quest history and a Secrets view of hidden quests, toys, pets and
@@ -176,6 +182,8 @@ on the next login. It also picks up any dungeon pictures dropped into
 | --- | --- |
 | `*.lua`, `Hearthbound.toc`, `Bindings.xml` | The addon |
 | `GuideData.lua` | The levelling route |
+| `GuideSideData.lua` | The dungeon and attunement guides |
+| `QuestDBData.lua` | The quest database (quests, NPCs, objects, items and where they are) |
 | `Images/`, `Media/` | Dungeon pictures, card art and textures |
 | `screenshots/` | README screenshots |
 | `ClassData.lua` | Each class's specs, stat weights, quest chains and talent plans |
@@ -191,4 +199,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.15.0
+0.16.0

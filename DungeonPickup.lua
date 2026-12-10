@@ -143,7 +143,7 @@ local function Applies(id)
     return not (type(why) == "string" and why:find("^you did ")) -- another quest instead of it
 end
 
--- nil, "reading" while QuestieDB's lists are still being read; nil, "questie" without it
+-- nil, "reading" while the quest lists are still being read; nil, "questie" without the database
 function ns.DungeonPickupPlan(key)
     local d = ns.DungeonInfo and ns.DungeonInfo(key)
     if not d then return nil, "unknown" end
@@ -631,8 +631,8 @@ function ns.OpenDungeonPickup(key)
     focus, offset = nil, 0
     local p, why = ns.DungeonPickupPlan(key)
     plan = p
-    frame.reason = (why == "reading" and "Reading Questie's quest lists - a moment...")
-        or (why == "questie" and "Needs QuestieDB, for who gives the quests and what comes first.")
+    frame.reason = (why == "reading" and "Reading the quest lists - a moment...")
+        or (why == "questie" and "Needs the quest database, for who gives the quests and what comes first.")
         or nil
     if why == "reading" and not retry and ns.QuestieQuestGivers then
         retry = true

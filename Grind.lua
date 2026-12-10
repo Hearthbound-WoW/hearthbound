@@ -121,10 +121,13 @@ local function DungeonHint(add, level, kills)
         if q.reward then line = line .. "\n   |cff999999" .. q.reward .. "|r" end
         tip[#tip + 1] = line
     end
-    tip[#tip + 1] = "\nClick: open it in the dungeon journal"
+    local guide = ns.GuideSideKeyFor and ns.GuideSideKeyFor(d.key)
+    tip[#tip + 1] = guide and "\nClick: follow its quest guide (back to your route after)" or "\nClick: open it in the dungeon journal"
     local gain = pick.xp > 0 and format(", ~%s xp", ns.Comma and ns.Comma(pick.xp) or pick.xp) or ""
     add.note(format("|cffffd200Quicker: %s|r |cff999999(%d quest%s%s)|r", d.name, #pick.quests,
-        #pick.quests == 1 and "" or "s", gain), nil, ns.ShowDungeon and function() ns.ShowDungeon(d.key) end or nil,
+        #pick.quests == 1 and "" or "s", gain), nil, function()
+            if guide and ns.GuideOpenSide then ns.GuideOpenSide(guide) elseif ns.ShowDungeon then ns.ShowDungeon(d.key) end
+        end,
         table.concat(tip, "\n"))
 end
 
@@ -141,7 +144,7 @@ ns.AddSection(26, function(add, level)
     end
     local mobs = ns.QuestieMobsInArea(areaId, function() ns.UpdatePanel() end)
     if not mobs then
-        add.note("Reading this zone's mobs from QuestieDB...", ns.color.dim)
+        add.note("Reading this zone's mobs...", ns.color.dim)
         return
     end
     local list = Rank(areaId, mobs, level, zoneName)

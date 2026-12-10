@@ -1,9 +1,8 @@
 ## Interface: 16001
 ## Title: |cffc79c6eHearthbound|r - Leveling
 ## Notes: Levelling companion: XP panel, road to 60, trainer and quest log reminders, gold, quest history, stats, milestones, deaths and alts. Type /hb for settings.
-## Version: 0.15.0
+## Version: 0.16.0
 ## IconTexture: Interface\Icons\Ability_Warrior_BattleShout
-## OptionalDeps: Questie, QuestieDB
 ## SavedVariables: HearthboundDB
 ## SavedVariablesPerCharacter: HearthboundCharDB
 
@@ -32,6 +31,8 @@ PhotoData.lua
 Journal.lua
 DungeonPhotos.lua
 MapQuests.lua
+QuestDBData.lua
+QuestDB.lua
 QuestieLink.lua
 RewardPicker.lua
 AutoQuest.lua
@@ -63,6 +64,7 @@ Rares.lua
 QuestTargets.lua
 NamePlates.lua
 GuideData.lua
+GuideSideData.lua
 GuideExtras.lua
 GuideDetours.lua
 GuideLearn.lua

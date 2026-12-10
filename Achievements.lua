@@ -429,7 +429,7 @@ local function Define()
     Group("questing", { title = "Zone tourist", desc = "Complete quests in many different zones.", icon = ICON.map,
         prefix = "ach:zones:", steps = { 5, 10, 20 }, value = function(c) return c.zones end,
         label = function(n) return n .. " zones" end })
-    Group("questing", { title = "Zone completionist", desc = "Finish every quest for you in a zone (per QuestieDB).",
+    Group("questing", { title = "Zone completionist", desc = "Finish every quest for you in a zone (per the quest database).",
         icon = ICON.zone, prefix = "ach:zonedone:", steps = { 1, 3, 5 }, value = function(c) return c.zonesComplete end,
         label = function(n) return n == 1 and "1 zone at 100%" or (n .. " zones at 100%") end, closestZone = true })
     Group("questing", { title = "Chain master", desc = "Finish whole quest chains of 5 or more steps.", icon = ICON.chain,

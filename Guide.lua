@@ -13,6 +13,9 @@ local format = string.format
 local Safe = ns.Safe
 local K = {} -- the guide's tuning numbers, in one table (Lua allows a file only 200 locals)
 
+-- the side guides (GuideSideData.lua): key -> guide, or an empty table without them
+function K.Sides() return type(ns.SideGuides) == "table" and ns.SideGuides or K.NONE end
+
 K.LOOKAHEAD = 25 -- how far ahead a finished quest step can pull the guide forward
 K.ARRIVE_YARDS = 25 -- a "go to" step counts once you're this close
 K.UPCOMING = 4 -- rows after the current step (Settings: guideUpcoming)
@@ -25,7 +28,7 @@ K.TYPE_LOOK = {
 }
 -- the guide's name and description (GuideData.lua holds the route)
 K.GUIDE_INFO = {
-    horde = { "Horde", "The Horde 1-60 route for WoW Forever, linked to QuestieDB." },
+    horde = { "Horde", "The Horde 1-60 route for WoW Forever." },
 }
 local WIDTH = 320
 local ARROW_TEXTURE = "Interface\\AddOns\\Hearthbound\\Media\\GuideArrow"
@@ -1401,6 +1404,25 @@ local function Evaluate()
     if not state.hold then Advance() end
     if cur ~= before then StepToast(list[cur]) end
     Refresh()
+    if K.side then
+        -- the dungeon's (or attunement's) guide is done: back to the route
+        if not K.sideClosing and questLogReady and routeCur >= #list and #list > 0
+            and (Done(list[#list]) or Passed(#list)) then
+            K.sideClosing = true
+            C_Timer.After(0, function()
+                K.sideClosing = nil
+                if ns.GuideCloseSide then ns.GuideCloseSide(true) end
+            end)
+        end
+    elseif not state.hold then
+        -- at a dungeon stop: over to the dungeon's own guide (once; you can open it again)
+        local st = list[cur]
+        state.sideOffered = state.sideOffered or {}
+        if st and st.side and not Done(st) and not state.sideOffered[st.i] and ns.db.guideDungeonSwitch ~= false then
+            state.sideOffered[st.i] = true
+            C_Timer.After(0, function() if ns.GuideOpenSide then ns.GuideOpenSide(st.side, st.i) end end)
+        end
+    end
 end
 
 local queued = false
@@ -2135,7 +2157,7 @@ function ns.GuideInteractWhy(maxYards)
                 lines[#lines + 1] = format("%s (%d): ready, not in the route - %s", e.title or "?", e.id,
                     hit and format("to %s, %d yd away (listed)", hit.label or "?", hit.yards or 0)
                     or (finish and format("to %s, not close enough (or no position yet)", finish.giver or "?"))
-                    or "QuestieDB doesn't know who takes it")
+                    or "the quest database doesn't know who takes it")
             elseif not (step.target and step.target.kind == "npc") then
                 lines[#lines + 1] = format("%s: ready, but it's handed in at an object, not an NPC", e.title or e.id)
             else
@@ -2406,7 +2428,10 @@ local function Details(s)
                 end
             end
         end
-        if have == 0 then
+        if s.side then
+            lines[#lines + 1] = "|cff40c0ffThe guide switches to this dungeon's own guide here: pick up its quests, do them, hand them in - then back to the route.|r"
+            lines[#lines + 1] = "|cff999999More > Open its guide, if you came back early. > passes it by.|r"
+        elseif have == 0 then
             lines[#lines + 1] = "|cff999999None of its quests are in your log. Run it for the XP and loot, or press > to pass it by.|r"
         end
         lines[#lines + 1] = "|cff999999Going in and coming out again ticks this off. Right-click to leave this dungeon out of the guide.|r"
@@ -2725,6 +2750,16 @@ function ns.GuideMoreMenu()
     end
     local removed = count(ns.db.guideNever)
     local items = {}
+    if K.side then
+        items[#items + 1] = { "|cff33ff99<< Back to the levelling route|r", function() ns.GuideCloseSide(false) end }
+    elseif list[cur] and list[cur].side and K.Sides()[list[cur].side] then
+        local key = list[cur].side
+        items[#items + 1] = { "|cff40c0ffOpen the " .. K.Sides()[key].name .. " guide|r",
+                              function() ns.GuideOpenSide(key, list[cur] and list[cur].i) end }
+    end
+    if next(K.Sides()) then
+        items[#items + 1] = { "Dungeon & attunement guides...", function() ns.ToggleGuidePicker("guides") end }
+    end
     if ns.GuideSyncCan and ns.GuideSyncCan() then
         items[#items + 1] = { "|cffffd200Sync the party to this step|r", function() ns.GuideSyncParty() end }
     end
@@ -2918,7 +2953,7 @@ local function BuildWindow()
     frame.wayLine.icon:SetTexture(STEP_ICONS.C)
     frame.wayLine.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     frame.classLine = DetourLine({ 0.78, 0.61, 0.43 }, { "Class quest",
-        "Your class's quests, from QuestieDB: the ones in your log, then the ones you can pick up now.\n"
+        "Your class's quests: the ones in your log, then the ones you can pick up now.\n"
         .. "Click: point the arrow at it (click again to stop). Right-click: leave it for 15 minutes." })
     frame.classLine.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_11")
     frame.classLine.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -3663,6 +3698,11 @@ function K.BuildCard()
         ns.Print("Guide hidden. |cffc79c6e/hb guide|r brings it back.")
     end, "Hide the guide", "/hb guide brings it back.")
     cv.close:SetPoint("TOPRIGHT", -4, -4)
+    cv.route = K.TextButton(cv, "<< Route", 11, function() ns.GuideCloseSide(false) end, "Back to the levelling route",
+        "Back to the step you left the route on. This guide keeps your place in it for next time.")
+    cv.route:SetPoint("RIGHT", cv.close, "LEFT", -4, 0)
+    cv.route:SetFrameLevel(cv.tab:GetFrameLevel() + 2)
+    cv.route:Hide()
     Rule(27)
     -- the step bar: back, which place of how many, forward; skip; the menu
     cv.prev = K.TextButton(cv, "<", 13, function() K.StepPlace(-1) end, "Previous", "Go to the step before: the guide carries on from there. (A step you've finished is only shown.)")
@@ -3818,7 +3858,17 @@ function K.RefreshCard()
     if not s then return end
     UpdateDetours()
     local sec = sections[sectionOf[cur] or 0]
-    cv.tabText:SetText(s.section or "")
+    if K.side then
+        -- a dungeon's or attunement's guide: its name, and the way back to the route
+        cv.tabText:SetText("|cff40c0ff" .. (K.side.data.name or "") .. "|r" .. (s.section and s.section ~= K.side.data.name
+            and ("  |cff999999" .. s.section .. "|r") or ""))
+        cv.tabText:SetPoint("RIGHT", cv.route, "LEFT", -4, 0)
+        cv.route:Show()
+    else
+        cv.tabText:SetText(s.section or "")
+        cv.tabText:SetPoint("RIGHT", 0, 0)
+        cv.route:Hide()
+    end
     -- the step bar
     local at, of = K.SectionPlaces()
     local looking = state.hold and state.live and byNumber[state.live] ~= cur
@@ -4003,6 +4053,7 @@ end
 
 -- what the list is showing: search results (step indexes) or sections
 local function PickerItems()
+    if K.pickerGuides then return ns.GuideSideList(), "guides" end
     if #pickerSearch >= 2 then return SearchSteps(pickerSearch), true end
     return PickerSections(), false
 end
@@ -4043,6 +4094,15 @@ local function BuildPicker()
     ns.SetFont(filter.text, 10, "")
     filter:SetPoint("LEFT", here, "RIGHT", 6, 0)
     picker.filter = filter
+    -- the other guides: each dungeon's quests, and the attunements
+    local guides = ns.CreateButton(picker, "Dungeons & keys", 88, 18, function()
+        K.pickerGuides = not K.pickerGuides
+        pickerOffset = 0
+        RefreshPicker()
+    end)
+    ns.SetFont(guides.text, 10, "")
+    guides:SetPoint("LEFT", filter, "RIGHT", 6, 0)
+    picker.guides = guides
 
     picker.rows = {}
     for i = 1, K.PICKER_ROWS do
@@ -4064,7 +4124,10 @@ local function BuildPicker()
         hl:SetAllPoints()
         hl:SetColorTexture(0.78, 0.61, 0.43, 0.15)
         r:SetScript("OnClick", function(self)
-            if self.j then
+            if self.g then
+                picker:Hide()
+                ns.GuideOpenSide(self.g)
+            elseif self.j then
                 -- go and look at that step; Continue from here makes it the guide's place
                 Go(self.j, "look")
                 ns.Print(format("Guide: showing step %d. Press |cffffd200Continue from here|r to carry on from it.", self.j))
@@ -4074,6 +4137,23 @@ local function BuildPicker()
             end
         end)
         r:SetScript("OnEnter", function(self)
+            local g = self.g and K.Sides()[self.g]
+            if g then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(g.name, 1, 1, 1, 1, true)
+                if g.kind == "dungeon" then
+                    local n = #(g.questIds or K.NONE)
+                    GameTooltip:AddLine(format("Levels %d-%d. Its %d quest%s: picked up (with any that come first), done inside, handed in.",
+                        g.min or 0, g.max or 0, n, n == 1 and "" or "s"), 0.8, 0.8, 0.8, true)
+                else
+                    GameTooltip:AddLine(g.desc or "", 0.8, 0.8, 0.8, true)
+                    GameTooltip:AddLine(format("%d steps, the whole chain in order.", #(g.steps or K.NONE)), 0.8, 0.8, 0.8, true)
+                end
+                GameTooltip:AddLine("Click: follow this guide. Your place in the levelling route is kept - << Route takes you back.",
+                    0.6, 0.6, 0.6, true)
+                GameTooltip:Show()
+                return
+            end
             if self.j then
                 local s = list[self.j]
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -4113,6 +4193,37 @@ end
 function RefreshPicker()
     if not (picker and picker:IsShown()) then return end
     local shown, searching = PickerItems()
+    picker.guides.text:SetText(K.pickerGuides and "Zones" or "Dungeons & keys")
+    if searching == "guides" then
+        local me = UnitLevel("player") or 1
+        local current = K.side and K.side.key
+        picker.empty:SetText(#shown == 0 and "No other guides." or "")
+        for i, r in ipairs(picker.rows) do
+            local g = shown[pickerOffset + i]
+            r.j, r.k, r.g = nil, nil, g and g.key
+            if g then
+                local fits = g.kind == "dungeon" and me >= (g.min or 0) - 1 and me <= (g.max or 60)
+                r.left:SetText((g.kind == "attune" and "|cffc79c6eKey:|r " or "") .. g.name)
+                r.left:SetTextColor(unpack(fits and { 0.4, 1, 0.6, 1 } or ns.color.text))
+                r.right:SetText(g.kind == "dungeon" and format("%d-%d  %d quests", g.min or 0, g.max or 0, g.quests)
+                    or format("%d steps", g.steps))
+                if g.key == current then
+                    r:SetBackdropColor(ns.color.accent[1], ns.color.accent[2], ns.color.accent[3], 0.25)
+                    r:SetBackdropBorderColor(ns.color.accent[1], ns.color.accent[2], ns.color.accent[3], 0.7)
+                else
+                    r:SetBackdropColor(0, 0, 0, 0)
+                    r:SetBackdropBorderColor(0, 0, 0, 0)
+                end
+                r:Show()
+            else
+                r:Hide()
+            end
+        end
+        local max = #shown - K.PICKER_ROWS
+        picker.scroll:SetText(max > 0 and format("%d-%d of %d  (scroll)", pickerOffset + 1,
+            math.min(#shown, pickerOffset + K.PICKER_ROWS), #shown) or "")
+        return
+    end
     local zone = HereZone()
     local mine = sectionOf[cur]
     picker.filter.text:SetText(pickerHereOnly and "Show all zones" or ("Only " .. (zone or "this zone")))
@@ -4120,7 +4231,7 @@ function RefreshPicker()
         picker.empty:SetText(#shown == 0 and "No steps match." or "")
         for i, r in ipairs(picker.rows) do
             local j = shown[pickerOffset + i]
-            r.k = nil
+            r.k, r.g = nil, nil
             r.j = j
             if j then
                 local s = list[j]
@@ -4148,7 +4259,7 @@ function RefreshPicker()
     end
     picker.empty:SetText(#shown == 0 and ("Nothing in " .. (zone or "this zone") .. " for you.") or "")
     for i, r in ipairs(picker.rows) do
-        r.j = nil
+        r.j, r.g = nil, nil
         local sec = shown[pickerOffset + i]
         if sec then
             local k
@@ -4178,10 +4289,17 @@ function RefreshPicker()
         math.min(#shown, pickerOffset + K.PICKER_ROWS), #shown) or "")
 end
 
-function ns.ToggleGuidePicker()
+function ns.ToggleGuidePicker(mode)
     if not frame or #sections == 0 then return end
     if not picker then BuildPicker() end
-    if picker:IsShown() then return picker:Hide() end
+    K.pickerGuides = mode == "guides"
+    if picker:IsShown() then
+        if mode then
+            pickerOffset = 0
+            return RefreshPicker()
+        end
+        return picker:Hide()
+    end
     -- beside the guide, on whichever side has room
     picker:ClearAllPoints()
     if (frame:GetLeft() or 0) > 340 then
@@ -4189,7 +4307,7 @@ function ns.ToggleGuidePicker()
     else
         picker:SetPoint("TOPLEFT", frame, "TOPRIGHT", 4, 0)
     end
-    pickerOffset = math.max(0, math.min((sectionOf[cur] or 1) - 3, #sections - K.PICKER_ROWS))
+    pickerOffset = K.pickerGuides and 0 or math.max(0, math.min((sectionOf[cur] or 1) - 3, #sections - K.PICKER_ROWS))
     picker:Show()
     RefreshPicker()
 end
@@ -4520,7 +4638,8 @@ function ns.GuideClassQuestForYou(id)
         anyNpc = true
         local spawns = ns.QuestieGet("Npc", npcId, "spawns")
         for zone in pairs(type(spawns) == "table" and spawns or {}) do
-            if tonumber(zone) ~= ZEPHRAS then onlyZephras = false end
+            -- (spawns are filed under the zone's area, or under its map, negative: Zephras Isle's is 2521)
+            if tonumber(zone) ~= ZEPHRAS and tonumber(zone) ~= -2521 then onlyZephras = false end
         end
         local friendly = ns.QuestieGet("Npc", npcId, "friendlyToFaction")
         if type(friendly) == "string" and friendly ~= "" then
@@ -4945,6 +5064,51 @@ function K.MergeDungeon(d, ids, c, Put)
     K.dungeonRuns[d.key] = { level = runLevel, quests = count, i = runI }
 end
 
+-- A dungeon's own guide (GuideSideData.lua), by its key: "dungeon:<key>" (both
+-- halves of Blackrock Spire share one)
+function K.SideKeyFor(dungeonKey)
+    local sides = K.Sides()
+    local key = "dungeon:" .. dungeonKey
+    if sides[key] then return key end
+    if (dungeonKey == "lbrs" or dungeonKey == "ubrs") and sides["dungeon:brs"] then return "dungeon:brs" end
+end
+
+ns.GuideSideKeyFor = function(dungeonKey) return K.SideKeyFor(dungeonKey) end
+
+-- One stop in the route for a dungeon with a guide of its own: at the level its
+-- quests suit, where the route first comes near its entrance from then on.
+-- Reaching it switches the guide to the dungeon's guide (pick up its quests, do
+-- them, hand them in); finishing that brings you back here, and on.
+function K.MergeSideStop(d, key, g, c, Put)
+    local route, levelAt = c.route, c.levelAt
+    local runLevel = d.guideLevel or g.level or d.min
+    local j0 = #route + 1
+    for k = 1, #route do if levelAt[k] >= runLevel then j0 = k break end end
+    local runSlot = j0
+    local entrance = K.DungeonEntrance(d)
+    local gate = K.SpotWorld(entrance)
+    if gate then
+        local best, bestD
+        for k = math.max(1, j0 - 30), math.min(#route, j0 + 300) do
+            if k > j0 and levelAt[k] > runLevel + 3 then break end
+            local w = c.world(k)
+            local dist = w and WorldDist(w, gate)
+            if dist and dist < K.DUNGEON_NEAR then best = k break end
+            if dist and (not bestD or dist < bestD) then best, bestD = k, dist end
+        end
+        if best and (not bestD or bestD < K.DUNGEON_NEAR * 3) then runSlot = best end
+    end
+    local n = #(g.questIds or K.NONE)
+    local runI = K.DUNGEON_RUN_BASE + K.KeyNumber(d.key)
+    local stop = { t = "D", side = key, dungeon = d.key, dungeonName = g.name or d.name, i = runI, level = runLevel,
+                   text = format("its quest guide (%d quest%s)", n, n == 1 and "" or "s"), runQuests = g.questIds,
+                   mapID = entrance and entrance.mapID, x = entrance and entrance.x, y = entrance and entrance.y,
+                   zoneName = entrance and MapName(entrance.mapID),
+                   section = (route[math.min(runSlot, #route)] or {}).section }
+    Put(runSlot, 2, 0, { stop })
+    K.dungeonRuns[d.key] = { level = runLevel, quests = n, i = runI }
+end
+
 -- where the guide runs a dungeon: { level, quests, i } or nil
 function ns.GuideDungeonRun(key)
     return K.dungeonRuns and K.dungeonRuns[key]
@@ -4963,8 +5127,12 @@ end
 
 local function MergeDungeons(route)
     K.dungeonRuns, K.dungeonsPending = {}, false
-    if ns.db.guideSkipDungeons or not (type(ns.DUNGEONS) == "table" and ns.QuestieQuestInfo and ns.QuestieFitsYou
-        and ns.QuestieAvailable and ns.QuestieAvailable()) then return route end
+    if ns.db.guideSkipDungeons or type(ns.DUNGEONS) ~= "table" then return route end
+    -- a dungeon with a guide of its own (GuideSideData.lua) gets one stop that opens it;
+    -- the rest (none, now) have their quests woven into the route from QuestieDB
+    local sides = K.Sides()
+    local questie = ns.QuestieQuestInfo and ns.QuestieFitsYou and ns.QuestieAvailable and ns.QuestieAvailable()
+    if not questie and not next(sides) then return route end
     local mine = ns.PlayerFaction and ns.PlayerFaction()
     local c = { route = route, inRoute = {}, turnInAt = {}, levelAt = {}, maps = {} }
     local world = {}
@@ -4998,8 +5166,16 @@ local function MergeDungeons(route)
         before[slot] = b
         b[#b + 1] = { phase = phase, key = key, n = #b, steps = steps }
     end
+    local stopped = {}
     for _, d in ipairs(ns.DUNGEONS) do
-        if (not d.faction or not mine or d.faction == mine) and ns.GuideDungeonOn(d.key) then
+        local key = K.SideKeyFor(d.key)
+        if (not d.faction or not mine or d.faction == mine) and ns.GuideDungeonOn(d.key) and key then
+            if not stopped[key] then
+                stopped[key] = true
+                local ok, err = pcall(K.MergeSideStop, d, key, sides[key], c, Put)
+                if not ok and ns.Debug then ns.Debug("guide dungeons: " .. d.key .. ": " .. tostring(err)) end
+            end
+        elseif (not d.faction or not mine or d.faction == mine) and ns.GuideDungeonOn(d.key) and questie then
             local ids = ns.QuestieDungeonQuestIds(d.key)
             if not ids then
                 K.dungeonsPending = true -- Questie's still reading: built again when it's done
@@ -5060,15 +5236,20 @@ end
 
 local function Load()
     local guides = ns.HordeGuides or {}
-    edition = guides[ns.db.guideEdition] and ns.db.guideEdition
+    -- a dungeon's or an attunement's guide in place of the route (GuideSideData.lua)
+    local side = ns.cdb and ns.cdb.side
+    local sideData = side and K.Sides()[side.key]
+    if side and not sideData then ns.cdb.side, side = nil, nil end
+    K.side = sideData and { key = side.key, from = side.from, data = sideData } or nil
+    edition = sideData and side.key or guides[ns.db.guideEdition] and ns.db.guideEdition
         or (guides.horde and "horde") or next(guides)
-    local data = guides[edition] or {}
+    local data = sideData and sideData.steps or guides[edition] or {}
     local race, class = PlayerRace(), PlayerClass()
     local oldList, oldBy = list, byNumber -- (built again: your place may be a step that's gone now)
     list, byNumber, targets, acceptAt, pickupSteps, nameAliases, itemSteps = {}, {}, {}, {}, {}, {}, {}
     local route = {}
     routeQuests = {}
-    local extras = K.ExtrasAfter(data, edition)
+    local extras = sideData and {} or K.ExtrasAfter(data, edition)
     for n, s in ipairs(data) do
         s.i = s.i or n
         if s.q then routeQuests[s.q] = true end
@@ -5083,7 +5264,7 @@ local function Load()
     end
     local level = 1
     routeLevel = {}
-    for _, s in ipairs(MergeDungeons(MergeClassQuests(route))) do
+    for _, s in ipairs(sideData and route or MergeDungeons(MergeClassQuests(route))) do
         list[#list + 1] = s
         byNumber[s.i] = #list
         -- the level the route expects you to be here: the levels its pick-ups so
@@ -5433,6 +5614,71 @@ function ns.GuideSetEdition(name)
     end
 end
 
+-- Side guides (GuideSideData.lua): a dungeon's quests, or an attunement's chain,
+-- followed in place of the levelling route for a while. Your place in the route
+-- is kept as it was (it has its own saved place); going back - or finishing the
+-- side guide - picks the route up again there. ns.cdb.side = { key, from = the
+-- route's dungeon stop that switched over, if one did }
+
+-- { key, name, kind = "dungeon"|"attune", min, max, level, desc, quests }, dungeons by level, then attunements
+function ns.GuideSideList()
+    local out = {}
+    for key, g in pairs(K.Sides()) do
+        out[#out + 1] = { key = key, name = g.name, kind = g.kind, min = g.min, max = g.max, level = g.level,
+                          desc = g.desc, quests = #(g.questIds or K.NONE), steps = #(g.steps or K.NONE) }
+    end
+    table.sort(out, function(a, b)
+        if a.kind ~= b.kind then return a.kind == "dungeon" end
+        local la, lb = a.min or a.level or 0, b.min or b.level or 0
+        if la ~= lb then return la < lb end
+        return a.name < b.name
+    end)
+    return out
+end
+
+-- the side guide you're following: its key and data, or nil
+function ns.GuideSide()
+    if K.side then return K.side.key, K.side.data end
+end
+
+function ns.GuideOpenSide(key, from)
+    local g = K.Sides()[key]
+    if not (g and state) then return end
+    if K.side and K.side.key == key then return end
+    -- from another side guide: the route stop that started it still counts
+    if K.side and not from then from = K.side.from end
+    ns.cdb.side = { key = key, from = from }
+    Load()
+    Refresh()
+    MarkStep()
+    ns.Print(format("Guide: following |cffffd200%s|r%s. Your place in the levelling route is kept: |cffffd200<< Route|r takes you back.",
+        g.name, g.kind == "dungeon" and " - its quests: pick them up, do them, hand them in" or ""))
+    if ns.RefreshAll then ns.RefreshAll() end
+end
+
+-- back to the levelling route, at the step you left it on (finished: the
+-- dungeon stop that sent you is done, so the route moves on past it)
+function ns.GuideCloseSide(finished)
+    local side = ns.cdb.side
+    if not side then return end
+    local g = K.Sides()[side.key]
+    ns.cdb.side = nil
+    Load()
+    if side.from and byNumber[side.from] then
+        state.sideOffered = state.sideOffered or {}
+        state.sideOffered[side.from] = true -- (not switched over again: More opens it if you want)
+        if finished then state.done[side.from] = true end
+    end
+    if finished then
+        ns.Print(format("Guide: |cff6fdc6f%s done|r - back to the levelling route.", g and g.name or "that guide"))
+    else
+        ns.Print("Guide: back to the levelling route, where you left it.")
+    end
+    Evaluate()
+    MarkStep()
+    if ns.RefreshAll then ns.RefreshAll() end
+end
+
 function ns.ToggleGuide()
     ns.db.guide = not ns.db.guide
     ns.RefreshAll()
@@ -5473,10 +5719,10 @@ function ns.GuideWhy(q)
     end
     if s and s.q == q and s.name then
         local ids, pending = ns.QuestieIdsByName and ns.QuestieIdsByName("Quest", s.name)
-        if pending then ns.Print("  QuestieDB's name index is still building - try again in a few seconds.") end
+        if pending then ns.Print("  The quest name index is still building - try again in a few seconds.") end
         for _, id in ipairs(type(ids) == "table" and ids or {}) do
             local f = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and Safe(C_QuestLog.IsQuestFlaggedCompleted, id)
-            ns.Print(format("  QuestieDB quest named so: ID %d  handed in (server): %s%s", id, tostring(f),
+            ns.Print(format("  Quest database: named so: ID %d  handed in (server): %s%s", id, tostring(f),
                 acceptAt[id] and id ~= q and "  (a separate quest in the route)" or ""))
         end
         for id, r in pairs(ns.cdb.quests or {}) do
@@ -5518,7 +5764,7 @@ function ns.GuideTrace()
             if st.t ~= "A" and NotInLog(st) then why[#why + 1] = "never taken" end
             if st.t == "A" then
                 local w = ns.QuestieWhyNot and ns.QuestieWhyNot(st.q)
-                if w then why[#why + 1] = "QuestieDB: " .. w end
+                if w then why[#why + 1] = "quest database: " .. w end
                 if LevelBlocked(st) then why[#why + 1] = "level-blocked" end
             end
             if st.optional then why[#why + 1] = "optional" end

@@ -22,6 +22,9 @@ def addon(setup=""):
     L.execute(open(os.path.join(HERE, "wowmock.lua"), encoding="utf-8").read())
     L.execute(setup)
     ns = L.table()
+    if setup:
+        # a stand-in quest database instead of the real one
+        ns.QuestDB = L.globals().LibQuestieDB
     load = L.eval("""function(src, name, ns)
         local fn, err = load(src, "@" .. name)
         if not fn then return false, err end
@@ -29,6 +32,8 @@ def addon(setup=""):
         return ok, e
     end""")
     for f in [l.strip() for l in open(os.path.join(ADDON, "Hearthbound.toc"), encoding="utf-8") if l.strip() and not l.startswith("#")]:
+        if setup and f in ("QuestDBData.lua", "QuestDB.lua"):
+            continue
         ok, err = load(open(os.path.join(ADDON, f), encoding="utf-8").read(), f, ns)
         if not ok:
             print("load", f, err)

@@ -10,6 +10,21 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.16.0", items = {
+        { "A guide for every dungeon and key",
+          "Each dungeon has a guide of its own: pick up its quests (and the ones they need first), go in, do them, hand them in. So do the attunements and keys - the Shadowforge Key, Molten Core, Onyxia and more. Open one from the guide's ... menu; << Route takes you back to the step you left.",
+          settings = "guide" },
+        { "The route follows the dungeon's guide",
+          "When the levelling route reaches a dungeon, it switches to that dungeon's guide, and comes back to the route once its quests are handed in.",
+          settings = "guide" },
+        { "Quest markers on your maps",
+          "! where a quest you can take is given, ? where one's ready to hand in, on the world map and the minimap. Hover one for each quest's name and level; click it to set a marker.",
+          settings = "quests" },
+        { "Nothing else to install",
+          "Hearthbound carries its own quest database now: givers, hand-ins, chains and dungeon quests all work with no other quest addon." },
+        { "The training plan is gone",
+          "The list beside the class trainer has been taken out." },
+    } },
     { version = "0.15.0", items = {
         { "A training plan at your trainer",
           "Beside the class trainer window: what's worth buying now, what can wait (a new rank of a spell you don't keep on your bars), and what your next three visits will cost - with a warning when your gold won't stretch. Click a skill to move it between the two.",

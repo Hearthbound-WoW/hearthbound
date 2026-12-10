@@ -417,11 +417,11 @@ function ns.QuestTargetsProbe()
     local continent = ns.PlayerWorldPos and ns.PlayerWorldPos()
     P("Targets: your position is " .. (continent and "known" or "|cffff5544not known|r") .. ".")
     local objectives = ns.QuestObjectives and ns.QuestObjectives() or {}
-    P(format("Targets: QuestieDB knows %d objectives for your quests.", #objectives))
+    P(format("Targets: %d objectives known for your quests.", #objectives))
     if ns.QuestNeeds then
         local needs, kills = ns.QuestNeeds()
         for key, entries in pairs(kills) do
-            P(format("   kill \"%s\" - %s, QuestieDB knows it: %s", key, entries[1].title,
+            P(format("   kill \"%s\" - %s, in the quest database: %s", key, entries[1].title,
                 #IdsByName("Npc", key) > 0 and "yes" or "no"))
         end
         for key, entries in pairs(needs) do

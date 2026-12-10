@@ -43,7 +43,7 @@ end
 
 local function ScanClassQuests()
     if classQuests or classScanning then return end
-    local l = rawget(_G, "LibQuestieDB")
+    local l = ns.QuestDBLib and ns.QuestDBLib()
     if not (l and l.Quest and l.Quest.GetAllIds and l.Quest.GetAll) then return end
     local ok, ids = pcall(l.Quest.GetAllIds)
     if not ok or type(ids) ~= "table" then return end
