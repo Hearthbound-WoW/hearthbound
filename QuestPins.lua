@@ -24,6 +24,7 @@ local MINIMAP_YARDS = {
     indoor = { [0] = 300, 240, 180, 120, 80, 50 },
 }
 local MINIMAP_TICK = 0.05 -- seconds between minimap moves while you walk
+local RETRY_SECONDS = 0.5 -- the world map open with no pin placed: try again this often
 local ZONE_MAP_TYPE = 3   -- Enum.UIMapType.Zone: zones, cities and smaller maps get pins
 
 local groups = {}         -- what's pinned now
@@ -271,16 +272,18 @@ local function HookOpenMap()
     -- changing is the world map's own OnMapChanged, hooked below)
     pcall(api.RegisterCallback, ADDON_NAME, "OpenMap_StitchedChanged", function() ns.LayoutQuestPinsWorld() end)
     pcall(api.RegisterCallback, ADDON_NAME, "OpenMap_ViewChanged", function() ns.LayoutQuestPinsWorld() end)
+    pcall(api.RegisterCallback, ADDON_NAME, "OpenMap_Showing", function() ns.LayoutQuestPinsWorld() end)
 end
 
 -- where a group sits on the canvas of the map under OpenMap's view (0-1 is that
 -- map; the view shows past it, so other values are fine too)
 local function OnStitched(api, g, host)
-    if g.u == nil then
+    if not g.u then
+        -- (nil while its map is still being put together, the first time it opens: asked again next time)
         local u, v = Safe(api.WorldFromMap, g.mapID, g.x / 100, g.y / 100)
-        g.u, g.v = type(u) == "number" and u or false, v
+        if type(u) ~= "number" or type(v) ~= "number" then return nil end
+        g.u, g.v = u, v
     end
-    if not g.u then return nil end
     local x, y = Safe(api.MapFromWorld, host, g.u, g.v)
     if type(x) == "number" and type(y) == "number" then return x, y end
 end
@@ -300,7 +303,14 @@ local function PinLevel(map, canvas, api)
     return level
 end
 
-local shownScale
+-- what the last layout was for (the map underneath, OpenMap's map or the game's,
+-- the pins' size) and how many it placed: the map's watcher lays them out again
+-- when any of that changes, and keeps trying while none could be placed
+local laidOut, placed = nil, 0
+local function LayoutKey(map, canvas)
+    return format("%s:%s:%.3f", tostring(Safe(map.GetMapID, map)), OpenMap() and "stitched" or "own", PinScale(map, canvas))
+end
+
 local function LayoutWorld()
     HookOpenMap()
     local canvas, map = Canvas()
@@ -313,7 +323,6 @@ local function LayoutWorld()
         local w, h = canvas:GetWidth(), canvas:GetHeight()
         local scale = PinScale(map, canvas)
         local level = PinLevel(map, canvas, stitched)
-        shownScale = scale
         for _, g in ipairs(groups) do
             local x, y
             if stitched then x, y = OnStitched(stitched, g, mapID) else x, y = OnMap(g, mapID) end
@@ -329,6 +338,7 @@ local function LayoutWorld()
         end
     end
     HideFrom(worldPool, used + 1)
+    laidOut, placed = LayoutKey(map, canvas), used
 end
 ns.LayoutQuestPinsWorld = LayoutWorld
 
@@ -422,10 +432,16 @@ local function Hook()
         if map.OnMapChanged then hooksecurefunc(map, "OnMapChanged", LayoutWorld) end
         map:HookScript("OnShow", LayoutWorld)
         local watcher = CreateFrame("Frame", nil, map)
-        watcher:SetScript("OnUpdate", function()
+        local retry = 0
+        watcher:SetScript("OnUpdate", function(_, elapsed)
             if #groups == 0 then return end
             local canvas = Canvas()
-            if canvas and math.abs(PinScale(map, canvas) - (shownScale or 0)) > 0.001 then LayoutWorld() end
+            if not canvas then return end
+            retry = retry - (elapsed or 0)
+            if LayoutKey(map, canvas) ~= laidOut or (placed == 0 and retry <= 0) then
+                retry = RETRY_SECONDS
+                LayoutWorld()
+            end
         end)
     end
     -- the minimap: follow the player
