@@ -1,6 +1,6 @@
-# The training plan beside the class trainer, and the dungeon hint when the
-# grind to your next level would take over an hour - in the fake WoW (wowmock.lua).
-# Run: python Tests/trainer_tests.py
+# Grind spots: the dungeon hint when the grind to your next level would take over
+# an hour - in the fake WoW (wowmock.lua).
+# Run: python Tests/grind_tests.py
 import os
 import sys
 from lupa import LuaRuntime
@@ -50,106 +50,8 @@ end""")
 fire("ADDON_LOADED", "Hearthbound")
 fire("PLAYER_LOGIN")
 
-# what the trainer told us: Heroic Strike and Rend have ranks; Charge one
-setup = L.eval("""function(ns)
-    local function S(name, level, cost) return { name = name, level = level, cost = cost } end
-    local skills = {
-        S("Heroic Strike", 1, 0), S("Rend", 4, 100), S("Charge", 4, 100), S("Thunder Clap", 6, 200),
-        S("Heroic Strike", 8, 300), S("Rend", 10, 400),
-        S("Heroic Strike", 20, 2000), S("Rend", 20, 2000), S("Retaliation", 20, 2000),
-        S("Thunder Clap", 22, 3000), S("Heroic Strike", 24, 4000), S("Execute", 24, 4000),
-    }
-    ns.db.trainer.WARRIOR = { skills = skills, complete = true }
-    ns.cdb.trainerVisit = { level = 20, available = { skills[7], skills[8], skills[9] } }
-    ns.cdb.trainerChoice = {}
-    BAR = { [1] = 1, [2] = 3, [3] = 4 } -- Heroic Strike, Charge, Thunder Clap: no Rend
-end""")
-setup(ns)
-
-def names(t):
-    return [t[i]["name"] for i in range(1, len(t) + 1)]
-
-plan = ns.TrainerPlan(20, 100000)
-check("buy now: Heroic Strike's new rank (on your bars) and Retaliation (a new spell)",
-      names(plan.buy) == ["Heroic Strike", "Retaliation"], names(plan.buy))
-check("can wait: Rend's new rank, which isn't on your bars",
-      [plan.wait[i].skill.name for i in range(1, len(plan.wait) + 1)] == ["Rend"])
-check("this visit costs 40s", plan.cost == 4000 and plan.costKnown, plan.cost)
-check("not short", plan.short == 0)
-v = plan.visits
-check("next visits: 22 and 24", [v[i].level for i in range(1, len(v) + 1)] == [22, 24])
-check("level 24: Heroic Strike and Execute, 80s", v[2].cost == 8000 and len(v[2].skills) == 2, v[2].cost)
-check("gold covers it all: nothing to save", plan.saveFor is None)
-
-# click Rend: buy it after all; click Retaliation: leave it
-ns.cdb.trainerChoice["Rend||20"] = "buy"
-ns.cdb.trainerChoice["Retaliation||20"] = "skip"
-plan = ns.TrainerPlan(20, 100000)
-check("your choices win: Rend to buy, Retaliation to wait",
-      names(plan.buy) == ["Heroic Strike", "Rend"] and plan.wait[1].skill.name == "Retaliation", names(plan.buy))
-ns.cdb.trainerChoice = L.table()
-
-# short of gold now, and for the next visit
-plan = ns.TrainerPlan(20, 3000)
-check("3s short for this visit", plan.short == 1000, plan.short)
-check("save for level 22 (30s on top of nothing left)", plan.saveFor and plan.saveFor.level == 22
-      and plan.saveFor.amount == 3000, plan.saveFor and (plan.saveFor.level, plan.saveFor.amount))
-plan = ns.TrainerPlan(20, 8000)
-check("after this visit 40s is left: level 22 is covered, save 70s for 24",
-      plan.saveFor and plan.saveFor.level == 24 and plan.saveFor.amount == 7000,
-      plan.saveFor and (plan.saveFor.level, plan.saveFor.amount))
-
-# bars that can't be read: nothing is judged by them
-L.execute("BAR = {}")
-plan = ns.TrainerPlan(20, 100000)
-check("no bars read: every new rank is to buy", len(plan.buy) == 3 and len(plan.wait) == 0, names(plan.buy))
-L.execute("BAR = { [1] = 1, [2] = 3, [3] = 4 }")
-
-# a macro on the bars counts its spell
-L.execute("""BAR[4] = nil
-GetActionInfo = function(slot)
-    if slot == 4 then return "macro", 7 end
-    if BAR[slot] then return "spell", BAR[slot] end
-end
-GetMacroSpell = function(i) if i == 7 then return 2 end end""")
-plan = ns.TrainerPlan(20, 100000)
-check("Rend in a macro on your bars: buy its new rank", "Rend" in names(plan.buy), names(plan.buy))
-L.execute("GetActionInfo = function(slot) if BAR[slot] then return 'spell', BAR[slot] end end")
-
-# the lines and the window
-lines = ns.TrainerPlanLines(ns.TrainerPlan(20, 8000))
-text = [str(lines[i].left) for i in range(1, len(lines) + 1)]
-for t in text:
-    print("   ", t)
-check("lines: title, buy now, can wait, next visits", any("Training plan" in t for t in text)
-      and any("Buy now" in t for t in text) and any("Can wait" in t for t in text) and any("Next visits" in t for t in text))
-check("lines: the save warning", any("Save" in t and "level 24" in t for t in text), text)
-clickable = [lines[i] for i in range(1, len(lines) + 1) if lines[i].key]
-check("each skill row can be clicked", len(clickable) == 3, len(clickable))
-
-ns.ShowTrainerPlan()
-frame = G.HearthboundTrainerPlan
-check("the plan window opens", frame is not None and frame.IsShown(frame))
-rows = list(L.eval("""function(frame)
-    local t = {}
-    for _, f in ipairs(MOCK.frames) do
-        if f._parent == frame and f._kind == "Button" and f._shown then t[#t + 1] = f end
-    end
-    return t
-end""")(frame).values())
-check("one row per line", len(rows) == len(list(ns.TrainerPlanLines(ns.TrainerPlan()).values())), len(rows))
-waiting = [r for r in rows if r.waiting]
-waiting[0]._scripts.OnClick(waiting[0])
-check("clicking a waiting skill moves it to buy", ns.cdb.trainerChoice["Rend||20"] == "buy")
-fire("TRAINER_CLOSED")
-check("closing the trainer closes the plan", not frame.IsShown(frame))
-ns.db.trainerPlan = False
-ns.ShowTrainerPlan()
-check("switched off: it stays closed", not frame.IsShown(frame))
-ns.db.trainerPlan = True
-
-# --- a long grind: a dungeon instead -------------------------------------------
 L.globals().HB = ns
+# --- a long grind: a dungeon instead -------------------------------------------
 L.execute("""
 local ns = HB
 ns.DungeonSuggestions = function() return {

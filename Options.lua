@@ -398,8 +398,6 @@ local function BuildSettingsPage(page)
         "Rates your zone for your level and suggests where to go, using zone level ranges and the quests you carry.")
     col:Check("Dungeon suggestions", "showDungeons",
         "Under Where next: the dungeons that suit your level, including WoW Forever's nine new ones.")
-    col:Check("Training plan", "trainerPlan",
-        "Beside the class trainer: what to buy now, what can wait (new ranks of spells you don't keep on your bars) and what your next visits will cost.")
     col:Check("Upcoming skills", "showUpcoming", "Skills unlocking in your next few levels - something to look forward to.")
     col:Slider("Upcoming levels shown", "upcomingLevels", "How many future levels to list.", 1, 6, 1, "%d")
     col:Check("Class quests", "showQuests", "Reminders for your class's quest chains when your level reaches them: spells, pets, forms, totems and weapons.")
@@ -630,7 +628,9 @@ local function BuildSettingsPage(page)
         "In a dungeon: a small window with the run's time, the XP from your kills and the gold you've made, and the dungeon's bosses as portraits, crossed off as they die (rares you meet get a row too) - click one to target it. Leaving prints the run's summary. Off: no window and no summary, in any dungeon. (Closing the window only hides it for that run; /hb run brings it back.)")
     col:Header("Dungeons in the levelling guide")
     col:Check("Skip dungeons", "guideSkipDungeons",
-        "Leaves dungeon runs out of the guide. Otherwise it picks up a dungeon's quests on the way, sends you in at the right level and hands them in after. Each dungeon can also be left out on its own page in the Dungeons tab, or by right-clicking its step.")
+        "Leaves dungeons out of the guide. Otherwise each dungeon is a stop on the route at the level its quests suit. Each dungeon can also be left out on its own page in the Dungeons tab, or by right-clicking its stop.")
+    col:Check("Switch to a dungeon's guide at its stop", "guideDungeonSwitch",
+        "At a dungeon's stop the guide switches to that dungeon's own guide: pick up its quests (and the ones they need first), do them, hand them in - then back to the route, past the stop. Off: the stop stays a single step (More opens its guide). Dungeon & attunement guides are also under More, any time.")
 
     -- Pop-ups & chat
     col = In("extras")

@@ -63,6 +63,7 @@ Rares.lua
 QuestTargets.lua
 NamePlates.lua
 GuideData.lua
+GuideSideData.lua
 GuideExtras.lua
 GuideDetours.lua
 GuideLearn.lua

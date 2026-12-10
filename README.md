@@ -58,8 +58,6 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Objectives nearby, quests ready to hand in, best XP quests, grind spots and
   "where next" zone suggestions
 - Trainer reminders, talent points, weapon skills and class quests
-- A training plan beside the class trainer: what to buy now, what can wait, and
-  what your next visits will cost
 - When grinding to your next level would take over an hour, the dungeon at your
   level whose quests give the most XP
 - Gold tracker, repair warning, food supplies and session goals (`/hb goal 30`)
