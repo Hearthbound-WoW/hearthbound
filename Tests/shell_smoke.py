@@ -87,16 +87,21 @@ def card_text():
 
 
 card_at_login = card_text()
-# the step bar: forward, then back to your step
-nav = L.eval("""function()
+# the step bar: forward, then back to your step (with grey quests not skipped:
+# the fake character is level 12, so the route's first steps are grey and ">"
+# would only look ahead at them)
+nav = L.eval("""function(ns)
+    local skipGrey = ns.db.guideSkipGrey
+    ns.db.guideSkipGrey = false
     local cv = HearthboundGuideFrame.cv
     local before = cv.count._text
     cv.next._scripts.OnClick(cv.next)
     local ahead, skip = cv.count._text, cv.skip.text._text
     cv.prev._scripts.OnClick(cv.prev)
+    ns.db.guideSkipGrey = skipGrey
     return before, ahead, skip, cv.count._text
 end""")
-b4, ahead, skiplabel, back = nav()
+b4, ahead, skiplabel, back = nav(ns)
 print("step bar:", b4, "-> >", ahead, "(", skiplabel, ") -> back", back)
 if not (b4 != ahead and skiplabel == "Skip" and back == b4):
     fails.append(f"step bar navigation: {b4} {ahead} {skiplabel} {back}")

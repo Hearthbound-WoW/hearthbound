@@ -144,7 +144,7 @@ ns.AddSection(26, function(add, level)
     end
     local mobs = ns.QuestieMobsInArea(areaId, function() ns.UpdatePanel() end)
     if not mobs then
-        add.note("Reading this zone's mobs from QuestieDB...", ns.color.dim)
+        add.note("Reading this zone's mobs...", ns.color.dim)
         return
     end
     local list = Rank(areaId, mobs, level, zoneName)

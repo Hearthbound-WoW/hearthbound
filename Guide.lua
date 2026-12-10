@@ -28,7 +28,7 @@ K.TYPE_LOOK = {
 }
 -- the guide's name and description (GuideData.lua holds the route)
 K.GUIDE_INFO = {
-    horde = { "Horde", "The Horde 1-60 route for WoW Forever, linked to QuestieDB." },
+    horde = { "Horde", "The Horde 1-60 route for WoW Forever." },
 }
 local WIDTH = 320
 local ARROW_TEXTURE = "Interface\\AddOns\\Hearthbound\\Media\\GuideArrow"
@@ -2157,7 +2157,7 @@ function ns.GuideInteractWhy(maxYards)
                 lines[#lines + 1] = format("%s (%d): ready, not in the route - %s", e.title or "?", e.id,
                     hit and format("to %s, %d yd away (listed)", hit.label or "?", hit.yards or 0)
                     or (finish and format("to %s, not close enough (or no position yet)", finish.giver or "?"))
-                    or "QuestieDB doesn't know who takes it")
+                    or "the quest database doesn't know who takes it")
             elseif not (step.target and step.target.kind == "npc") then
                 lines[#lines + 1] = format("%s: ready, but it's handed in at an object, not an NPC", e.title or e.id)
             else
@@ -2953,7 +2953,7 @@ local function BuildWindow()
     frame.wayLine.icon:SetTexture(STEP_ICONS.C)
     frame.wayLine.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     frame.classLine = DetourLine({ 0.78, 0.61, 0.43 }, { "Class quest",
-        "Your class's quests, from QuestieDB: the ones in your log, then the ones you can pick up now.\n"
+        "Your class's quests: the ones in your log, then the ones you can pick up now.\n"
         .. "Click: point the arrow at it (click again to stop). Right-click: leave it for 15 minutes." })
     frame.classLine.icon:SetTexture("Interface\\Icons\\INV_Misc_Book_11")
     frame.classLine.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
@@ -4638,7 +4638,8 @@ function ns.GuideClassQuestForYou(id)
         anyNpc = true
         local spawns = ns.QuestieGet("Npc", npcId, "spawns")
         for zone in pairs(type(spawns) == "table" and spawns or {}) do
-            if tonumber(zone) ~= ZEPHRAS then onlyZephras = false end
+            -- (spawns are filed under the zone's area, or under its map, negative: Zephras Isle's is 2521)
+            if tonumber(zone) ~= ZEPHRAS and tonumber(zone) ~= -2521 then onlyZephras = false end
         end
         local friendly = ns.QuestieGet("Npc", npcId, "friendlyToFaction")
         if type(friendly) == "string" and friendly ~= "" then
@@ -5718,10 +5719,10 @@ function ns.GuideWhy(q)
     end
     if s and s.q == q and s.name then
         local ids, pending = ns.QuestieIdsByName and ns.QuestieIdsByName("Quest", s.name)
-        if pending then ns.Print("  QuestieDB's name index is still building - try again in a few seconds.") end
+        if pending then ns.Print("  The quest name index is still building - try again in a few seconds.") end
         for _, id in ipairs(type(ids) == "table" and ids or {}) do
             local f = C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and Safe(C_QuestLog.IsQuestFlaggedCompleted, id)
-            ns.Print(format("  QuestieDB quest named so: ID %d  handed in (server): %s%s", id, tostring(f),
+            ns.Print(format("  Quest database: named so: ID %d  handed in (server): %s%s", id, tostring(f),
                 acceptAt[id] and id ~= q and "  (a separate quest in the route)" or ""))
         end
         for id, r in pairs(ns.cdb.quests or {}) do
@@ -5763,7 +5764,7 @@ function ns.GuideTrace()
             if st.t ~= "A" and NotInLog(st) then why[#why + 1] = "never taken" end
             if st.t == "A" then
                 local w = ns.QuestieWhyNot and ns.QuestieWhyNot(st.q)
-                if w then why[#why + 1] = "QuestieDB: " .. w end
+                if w then why[#why + 1] = "quest database: " .. w end
                 if LevelBlocked(st) then why[#why + 1] = "level-blocked" end
             end
             if st.optional then why[#why + 1] = "optional" end

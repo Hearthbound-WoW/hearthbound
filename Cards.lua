@@ -86,7 +86,7 @@ local function Junk(name)
 end
 
 local function ZoneName(areaId)
-    if C_Map and C_Map.GetAreaInfo then
+    if C_Map and C_Map.GetAreaInfo and areaId > 0 then
         local name = Safe(C_Map.GetAreaInfo, areaId)
         if type(name) == "string" and name ~= "" then return name end
     end
@@ -105,7 +105,7 @@ local factionEnemies
 local function FactionEnemies()
     if factionEnemies ~= nil then return factionEnemies or nil end
     factionEnemies = false
-    local l = rawget(_G, "LibQuestieDB")
+    local l = ns.QuestDBLib and ns.QuestDBLib()
     local ok, db = pcall(function() return l.Support.Get("QuestieDB") end)
     local t = ok and type(db) == "table" and db.factionTemplate
     if type(t) == "string" and loadstring then
@@ -147,7 +147,7 @@ local dungeonAreas
 local function DungeonAreas()
     if dungeonAreas then return dungeonAreas end
     dungeonAreas = {}
-    local l = rawget(_G, "LibQuestieDB")
+    local l = ns.QuestDBLib and ns.QuestDBLib()
     local ok, zoneDB = pcall(function() return l.Support.Get("ZoneDB") end)
     local list = ok and type(zoneDB) == "table" and type(zoneDB.private) == "table" and zoneDB.private.dungeons
     if type(list) == "string" and loadstring then
@@ -256,7 +256,7 @@ local function Scan(onDone)
     end
     if onDone then scanWaiters[#scanWaiters + 1] = onDone end
     if scanning then return end
-    local l = rawget(_G, "LibQuestieDB")
+    local l = ns.QuestDBLib and ns.QuestDBLib()
     local function GiveUp(why)
         scanProblem = why
         scanning = false
@@ -265,10 +265,10 @@ local function Scan(onDone)
         for _, fn in ipairs(waiters) do pcall(fn) end
     end
     if not (l and l.Npc and l.Npc.GetAll and l.Quest and l.Quest.GetAllIds and l.Quest.Get and l.Item and l.Item.Get) then
-        return GiveUp("QuestieDB isn't loaded")
+        return GiveUp("the quest database isn't loaded")
     end
     local ok, questIds = pcall(l.Quest.GetAllIds)
-    if not ok or type(questIds) ~= "table" then return GiveUp("QuestieDB wouldn't list its quests: " .. tostring(questIds)) end
+    if not ok or type(questIds) ~= "table" then return GiveUp("the quest database wouldn't list its quests: " .. tostring(questIds)) end
     scanning = true
     local mine = UnitFactionGroup("player") == "Alliance" and "A" or "H"
     local built = { byName = {}, zones = {}, total = 0 }
@@ -1239,8 +1239,8 @@ end
 function RefreshWindow()
     if not (win and win:IsVisible()) then return end
     if not index then
-        win.loading:SetText(rawget(_G, "LibQuestieDB") and "Reading every enemy from QuestieDB..."
-            or "QuestieDB isn't loaded - only the cards you've collected can be listed.")
+        win.loading:SetText((ns.QuestDBLib and ns.QuestDBLib()) and "Reading every enemy from the quest database..."
+            or "The quest database isn't loaded - only the cards you've collected can be listed.")
     else
         win.loading:SetText("")
     end
@@ -1465,7 +1465,7 @@ table.insert(ns.inits, function()
         local kind, _, _, _, _, id = strsplit("-", guid)
         id = tonumber(id)
         if not (id and (kind == "Creature" or kind == "Vehicle")) then return nil end
-        local l = rawget(_G, "LibQuestieDB")
+        local l = ns.QuestDBLib and ns.QuestDBLib()
         if l and l.Npc and l.Npc.Get then
             local ok, name = pcall(l.Npc.Get, id, "name")
             if ok and type(name) == "string" then return name, id end

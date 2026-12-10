@@ -954,7 +954,7 @@ local function QuestSpec(q, dungeonKey)
         mapID, x, y, origin = pickup.mapID, pickup.x, pickup.y, "where you picked it up"
         if not q.giver or q.giver == "?" then who = (pickup.giver or "?") .. (q.place and " - " .. q.place or "") end
     elseif questie and questie.mapID then
-        mapID, x, y, origin = questie.mapID, questie.x, questie.y, "Questie"
+        mapID, x, y, origin = questie.mapID, questie.x, questie.y, "quest database"
         if not q.giver or q.giver == "?" then who = (questie.giver or "?") .. (q.place and " - " .. q.place or "") end
     elseif ns.MapQuest and ns.MapQuest(q.title) then
         local m = ns.MapQuest(q.title)
@@ -1222,7 +1222,7 @@ local function Entrance(d)
     local own = Markers(d.key).entrance
     local questie = ns.QuestieEntrance and ns.QuestieEntrance(d.key)
     if own then return own.mapID, own.x, own.y, "your marker" end
-    if questie then return questie.mapID, questie.x, questie.y, "Questie" end
+    if questie then return questie.mapID, questie.x, questie.y, "quest database" end
     if e.x then return ns.FindMapID(e.zone or d.zone), e.x, e.y, e.approx and "approx." or nil end
 end
 
@@ -1582,10 +1582,10 @@ end
 local function BuildQuests(d, Add)
     local quests, loadingQuestie = QuestsFor(d)
     if loadingQuestie then
-        Add({ text = "|cffffd200Loading this dungeon's quests from Questie...|r" })
+        Add({ text = "|cffffd200Loading this dungeon's quests...|r" })
     end
     if d.classicQuests and not (ns.QuestieAvailable and ns.QuestieAvailable()) then
-        Add({ text = "Classic quest data - may differ in Forever. Install Questie for Forever's own data.",
+        Add({ text = "Classic quest data - may differ in Forever.",
               color = ns.color.dim })
     end
     if #quests == 0 then

@@ -1,16 +1,15 @@
 local ADDON_NAME, ns = ...
 
--- Reads quest givers, hand-ins, dungeon quests and dungeon entrances from
--- Questie's database while the game runs. Nothing is copied into Hearthbound:
--- without Questie installed, every function here returns nil.
+-- Quest givers, hand-ins, chains, dungeon quests and dungeon entrances, read
+-- from Hearthbound's own quest database (QuestDB.lua). The ns.Questie* names
+-- are older than that database and stay for the callers' sake.
 --
--- Data comes through LibQuestieDB, QuestieDB's public provider API (contract
--- version 2), plus Questie's ZoneDB module for area ID -> map ID conversion.
+-- When Questie happens to be running too, a few answers use it on top (its
+-- verdict on whether you can take a quest also knows reputation and
+-- professions); nothing needs it.
 
 local format = string.format
-local CONTRACT = 2
 
-local lib
 local startCache, finishCache = {}, {}
 local dungeonQuests -- dungeonKey -> list, built in the background
 local scanning = false
@@ -38,22 +37,13 @@ local ScanQuests -- defined below; used by the giver lookup above it
 -- Access
 ---------------------------------------------------------------------------
 local function Lib()
-    if lib ~= nil then return lib or nil end
-    local candidate = rawget(_G, "LibQuestieDB")
-    if candidate and candidate.RequireContract and candidate.Quest and candidate.Npc then
-        local ok, compatible = pcall(candidate.RequireContract, CONTRACT)
-        if ok and compatible then
-            lib = candidate
-            return lib
-        end
-    end
-    lib = false
-    return nil
+    return type(ns.QuestDB) == "table" and ns.QuestDB or nil
 end
 
 function ns.QuestieAvailable()
     return Lib() ~= nil
 end
+ns.QuestDBLib = Lib
 
 local function Get(datatype, id, field)
     local l = Lib()
@@ -116,6 +106,8 @@ end
 
 local uiMapCache = {}
 local function UiMapForArea(areaId)
+    -- our own spawns are filed under the zone map itself (negative)
+    if type(areaId) == "number" and areaId < 0 then return -areaId end
     local cached = uiMapCache[areaId]
     if cached ~= nil then return cached or nil end
     local fromSupport = AreaMaps() and AreaMaps()[areaId]
@@ -167,6 +159,7 @@ end
 -- (Mulgore, Stormwind, Redridge, Eastern Plaguelands), so move them onto
 -- Forever's maps. Other zones pass through unchanged.
 local function ForeverCoords(areaId, x, y)
+    if type(areaId) == "number" and areaId < 0 then return x, y end -- already Forever's
     local l = Lib()
     if l and l.EraToForever then
         local ok, fx, fy = pcall(l.EraToForever, areaId, x, y)
@@ -272,7 +265,7 @@ end
 --   finish = { giver, mapID, x, y, kind } | nil,
 --   preSingle = { ids } (any one first), preGroup = { ids } (all first),
 --   talkOnly = true when it has no objectives (a "go and see someone" quest) }
--- Kept per quest; nil without QuestieDB.
+-- Kept per quest; nil when the quest isn't known.
 local questInfo = {}
 local function IdList(v)
     local out = {}
@@ -370,6 +363,13 @@ end
 ---------------------------------------------------------------------------
 
 local SCAN_BUDGET_MS = 3 -- work per frame, so the scan never causes a stutter
+
+-- milliseconds, for budgeting a scan's work per frame
+local function Clock()
+    local ms = debugprofilestop and debugprofilestop()
+    if type(ms) == "number" then return ms end
+    return (tonumber(GetTime()) or 0) * 1000
+end
 local MAX_EMPTY_SCANS = 5
 local emptyScans = 0
 ns.questieScanStats = {}
@@ -401,7 +401,7 @@ function ScanQuests(onDone)
     local givers, byDungeon, i = {}, {}, 1
     local stats = { quests = #ids, named = 0, withStarter = 0, located = 0 }
     local faction = MyFaction()
-    local clock = debugprofilestop or function() return GetTime() * 1000 end
+    local clock = Clock
 
     local function ScanOne(id)
         if Hidden(id) then return end
@@ -545,7 +545,7 @@ function ns.QuestieItemStarts(itemId)
     return itemStarts[itemId]
 end
 
--- Any QuestieDB field: ns.QuestieGet("Npc", id, "name"), or nil without QuestieDB
+-- Any quest database field: ns.QuestieGet("Npc", id, "name"), or nil
 function ns.QuestieGet(datatype, id, field)
     return Get(datatype, id, field)
 end
@@ -978,7 +978,7 @@ end
 -- first, and what that needs, back to the start - then optional lead-ins at
 -- the front: { id, title, level, start = { giver, mapID, x, y }, startItem,
 -- done, lead }. Of quests where any one will do, the one you've done, else the
--- first that's for you. nil without QuestieDB; {} when nothing comes first.
+-- first that's for you. {} when nothing comes first.
 function ns.QuestieChain(questId)
     if not (questId and Lib()) then return nil end
     local out, seen = {}, {}
@@ -1063,7 +1063,7 @@ local function ScanMobs(onDone)
     if not ok or type(ids) ~= "table" then return end
     mobScanning = true
     local byArea, i = {}, 1
-    local clock = debugprofilestop or function() return GetTime() * 1000 end
+    local clock = Clock
     local function Step()
         local stopAt = clock() + SCAN_BUDGET_MS
         while i <= #ids and clock() < stopAt do
@@ -1102,9 +1102,12 @@ function ns.QuestieMobsInArea(areaId, onReady)
     return nil
 end
 
--- uiMap -> QuestieDB area ID (the zone), from QuestieDB's Forever tables
+-- uiMap -> the key a zone's NPCs are filed under (for grind spots): our own
+-- database files them under the map itself; QuestieDB under the zone's area
 local mapAreas
 function ns.AreaForMap(mapID)
+    local l = Lib()
+    if l and l.mapKeyed then return mapID and -mapID or nil end
     if mapAreas == nil then
         local private = ZoneSupport()
         local base = private and Decode(private.uiMapIdToAreaId)
@@ -1198,14 +1201,13 @@ function ns.QuestieItemLevels(itemID)
 end
 
 function ns.QuestieStatus()
-    if not rawget(_G, "LibQuestieDB") then return "Questie isn't installed (or not enabled)." end
-    if not Lib() then
-        return format("Questie's database is a different version than this addon expects (needs contract %d).", CONTRACT)
-    end
+    local l = Lib()
+    if not l then return "The quest database isn't loaded." end
     local index = BuildDungeonIndex()
     local dungeons = 0
     for _ in pairs(index or {}) do dungeons = dungeons + 1 end
-    return format("Connected to Questie's database. %d of the journal's dungeons have Questie entrances.", dungeons)
+    local quests = l.Quest.GetAllIds and #l.Quest.GetAllIds() or 0
+    return format("Quest database: %d quests; %d dungeons with entrances.", quests, dungeons)
 end
 
 -- Read Questie's quests in the background soon after login, so the journal and

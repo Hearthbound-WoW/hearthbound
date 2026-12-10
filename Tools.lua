@@ -166,13 +166,12 @@ function ns.DebugReport()
     local continent = ns.PlayerWorldPos and ns.PlayerWorldPos()
     Add("Where: %s (map %s), in instance: %s, position known: %s", tostring(Safe(GetRealZoneText)), tostring(mapID),
         tostring(IsInInstance()), tostring(continent ~= nil))
-    Add("Questie: %s", ns.QuestieStatus and ns.QuestieStatus() or "?")
-    Add("Questie started: %s, QuestieDB loaded: %s", tostring(ns.QuestieReady and ns.QuestieReady()),
-        tostring(rawget(_G, "LibQuestieDB") ~= nil))
+    Add("Quests: %s", ns.QuestieStatus and ns.QuestieStatus() or "?")
+    Add("Questie running too: %s", tostring(ns.QuestieReady and ns.QuestieReady()))
     local st = ns.questieScanStats or {}
     Add("Quest scan: %s quests, %s named, %s with a giver, %s on a map", tostring(st.quests), tostring(st.named),
         tostring(st.withStarter), tostring(st.located))
-    Add("Quest log: %d quests; QuestieDB objectives for them: %d", #(ns.openQuests or {}),
+    Add("Quest log: %d quests; known objectives for them: %d", #(ns.openQuests or {}),
         #(ns.QuestObjectives and ns.QuestObjectives() or {}))
     local stats = ns.QuestStats and ns.QuestStats() or {}
     Add("Completed quests: %s (%s imported)", tostring(stats.count), tostring(stats.imported))

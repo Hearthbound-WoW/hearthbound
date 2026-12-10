@@ -29,7 +29,7 @@ function ns.SetGoal(text)
         ns.Print(format("Goal set: reach level %d.", level))
     else
         local zone = ZoneProgress(text)
-        if not zone then return ns.Print("No zone called \"" .. text .. "\" with quests for you (QuestieDB) - check the spelling.") end
+        if not zone then return ns.Print("No zone called \"" .. text .. "\" with quests for you - check the spelling.") end
         ns.cdb.goal = { zone = zone.name, set = time() }
         ns.Print(format("Goal set: finish %s (%d of %d quests done).", zone.name, zone.done, zone.total))
     end
