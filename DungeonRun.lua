@@ -44,6 +44,8 @@ local SKULL_MARK = 8
 local frame
 local portraits = {}
 local held = false -- a fight held the layout back: lay it out when it's over
+local loading = false -- a loading screen is up: no models, nothing redrawn
+local LOADING_GIVE_UP = 20 -- seconds after you're in a new place that the window waits for the loading screen to go
 
 local function Combat() return InCombatLockdown and InCombatLockdown() or false end
 
@@ -338,10 +340,18 @@ local function Learn(p)
     if ok and type(display) == "number" and not ns.IsSecret(display) and display > 0 then
         Looks()[e.name:lower()] = display
         p.shownId, p.display = e.name .. "|" .. tostring(display), display
+        -- a face taken from the creature itself: the same look by its display ID from now on,
+        -- so the model isn't tied to a creature that goes when you leave
+        if p.fromUnit then
+            p.fromUnit = nil
+            pcall(p.model.SetDisplayInfo, p.model, display)
+            pcall(p.model.SetPortraitZoom, p.model, 1)
+        end
     end
 end
 
 local function Loaded(p)
+    if loading then return end
     Learn(p)
     if p.entry then Paint(p, p.entry, p.rare) end
 end
@@ -518,6 +528,7 @@ end
 -- one of the run's creatures in sight (your target, the mouse, a nameplate): the game has it
 -- to hand now - its portrait, and its model from the creature itself
 local function Seen(unit)
+    if loading then return end
     local name = Safe(UnitName, unit)
     if type(name) ~= "string" then return end
     -- (one of a wing's bosses: that's the wing you're in)
@@ -532,7 +543,7 @@ local function Seen(unit)
             end
             if pcall(p.model.SetUnit, p.model, unit) then
                 pcall(p.model.SetPortraitZoom, p.model, 1)
-                p.modelAt, p.tries, p.source = GetTime(), 99, "seen now"
+                p.modelAt, p.tries, p.source, p.fromUnit = GetTime(), 99, "seen now", true
             end
             Paint(p, e, p.rare)
         end
@@ -634,6 +645,7 @@ local function Try(fn, ...)
 end
 
 function ns.RefreshDungeonRun()
+    if loading then return end
     local run = Run()
     local combat = Combat()
     if not (frame and run and run.enteredAt and On() and not run.hidden) then
@@ -705,6 +717,31 @@ end
 ---------------------------------------------------------------------------
 -- Following the game
 ---------------------------------------------------------------------------
+-- A loading screen (leaving the dungeon, going in, any zoning): every portrait's 3D model
+-- is let go first - a model still tied to a creature of the place you're leaving hung this
+-- client's loading screen for good - and the window put away and left alone till the new
+-- place is in. The faces load again after.
+local function StartLoading()
+    if loading then return end
+    loading = true
+    for _, p in ipairs(portraits) do
+        pcall(p.model.ClearModel, p.model)
+        p.model:SetAlpha(0)
+        p.model:Hide()
+        p.shownId, p.face, p.modelAt, p.fromUnit = nil, nil, nil, nil
+    end
+    if frame and frame:IsShown() then
+        if Combat() then held = true else frame:Hide() end
+    end
+end
+
+local function DoneLoading()
+    if not loading then return end
+    loading = false
+    for _, p in ipairs(portraits) do p.model:Show() end
+end
+ns.DungeonRunLoading = function() return loading end
+
 local function Where()
     local name = DungeonHere()
     local run = Run()
@@ -805,7 +842,27 @@ table.insert(ns.inits, function()
     ns.On("PLAYER_TARGET_CHANGED", function() SeenAlive("target") Try(Seen, "target") end)
     ns.On("UPDATE_MOUSEOVER_UNIT", function() SeenAlive("mouseover") Try(Seen, "mouseover") end)
     ns.On("NAME_PLATE_UNIT_ADDED", function(_, unit) SeenAlive(unit) Try(Seen, unit) end)
-    ns.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(0.5, SafeWhere) end)
+    -- the loading screen: models let go as it starts; back when it's gone (or, on a client
+    -- without those events, just after you're in the new place)
+    ns.On("PLAYER_LEAVING_WORLD", function() Try(StartLoading) end)
+    local screenEvents = ns.On("LOADING_SCREEN_ENABLED", function() Try(StartLoading) end)
+    screenEvents = ns.On("LOADING_SCREEN_DISABLED", function()
+        DoneLoading()
+        C_Timer.After(0.5, SafeWhere)
+    end) and screenEvents
+    ns.On("PLAYER_ENTERING_WORLD", function()
+        C_Timer.After(0.5, function()
+            if not screenEvents then DoneLoading() end
+            SafeWhere()
+        end)
+        -- (never left waiting: a loading screen that didn't say it had gone)
+        C_Timer.After(LOADING_GIVE_UP, function()
+            if loading then
+                DoneLoading()
+                SafeWhere()
+            end
+        end)
+    end)
     ns.On("ZONE_CHANGED_NEW_AREA", function() C_Timer.After(0.5, SafeWhere) end)
     C_Timer.NewTicker(2, SpotRares)
     table.insert(ns.refreshers, SafeWhere)

@@ -180,6 +180,9 @@ L.eval("""function(ns)
     WorldMapFrame.GetCanvas = function() return CANVAS end
     WorldMapFrame.GetMapID = function() return 1411 end
     WorldMapFrame.ScrollContainer = { GetCanvasScale = function() return 2 end }
+    -- (zoomed in 2x: the canvas is drawn at twice the map window's scale)
+    WorldMapFrame.GetEffectiveScale = function() return 0.8 end
+    CANVAS.GetEffectiveScale = function() return 1.6 end
     C_Map.GetMapInfo = function(id) return { name = "Durotar", mapType = 3 } end
     Minimap:SetSize(140, 140)
     ns.RefreshQuestPins()
@@ -236,6 +239,71 @@ L.eval("""function(ns)
     ns.LayoutQuestPinsWorld()
 end""")(ns)
 check("a continent map: no pins (too many to read)", len(pins(G.CANVAS)) == 0)
+
+# OpenMap's stitched map over that continent: placed through its API, above its art and icons
+L.eval("""function(ns)
+    OM = { callbacks = {} }
+    OpenMapAPI = {
+        IsStitched = function() return true end,
+        ArtTopLevel = function() return 3000 end,
+        -- its world: map percent / 10, Durotar half a world to the right; the map under the view: twice that
+        WorldFromMap = function(m, x, y) return x / 10 + (m == 1411 and 0.5 or 0), y / 10 end,
+        MapFromWorld = function(host, u, v) OM.host = host return (u - 0.5) * 2, v * 2 end,
+        RegisterCallback = function(owner, event, fn) OM.callbacks[event] = fn end,
+    }
+    WorldMapFrame.GetPinFrameLevelsManager = function()
+        return { GetValidFrameLevel = function(_, name) if name == "PIN_FRAME_LEVEL_OPENMAP_ICONS" then return 3100 end end }
+    end
+    ns.LayoutQuestPinsWorld()
+end""")(ns)
+stitched = {str(p.group.giver): p for p in pins(G.CANVAS)}
+n = stitched.get("Neighbour")
+check("OpenMap's stitched map: pins show over its continent", n is not None and "Marshal McBride" in stitched, list(stitched))
+check("...placed through its API on the map under the view",
+      n and abs(n._point[4] - 0.104 * 1000 / 0.5) < 1e-6 and abs(n._point[5] + 0.1 * 600 / 0.5) < 1e-6 and G.OM.host == 1429,
+      n and list(n._point.values()))
+check("...above its art and its own icons", n and n._level >= 3106, n and n._level)
+check("...and redrawn when it switches or its view moves",
+      G.OM.callbacks["OpenMap_StitchedChanged"] is not None and G.OM.callbacks["OpenMap_ViewChanged"] is not None)
+# its map still being put together when it opens (nothing can be placed yet), ready a moment later
+tick_map = L.eval("""function(seconds)
+    for _, f in ipairs(MOCK.frames) do
+        if f._parent == WorldMapFrame and f._scripts.OnUpdate then f._scripts.OnUpdate(f, seconds) end
+    end
+end""")
+L.eval("""function(ns)
+    local real = OpenMapAPI.WorldFromMap
+    OM.built = false
+    OpenMapAPI.WorldFromMap = function(...) if OM.built then return real(...) end end
+    local available = ns.AvailableQuests
+    ns.AvailableQuests = function()
+        local list = available()
+        list[#list + 1] = { id = 5, title = "New Quest", level = 10, giver = "Newcomer", mapID = 1411, x = 55, y = 50 }
+        return list
+    end
+    ns.RefreshQuestPins()
+end""")(ns)
+check("OpenMap's map not ready yet: nothing placed", len(pins(G.CANVAS)) == 0)
+tick_map(0.1)
+L.execute("OM.built = true")
+tick_map(0.6)
+check("...and once it is, the pins come without waiting for the view to move",
+      "Newcomer" in [str(p.group.giver) for p in pins(G.CANVAS)], [str(p.group.giver) for p in pins(G.CANVAS)])
+L.eval("""function()
+    local real = OpenMapAPI.MapFromWorld
+    OpenMapAPI.MapFromWorld = function(host, u, v) OM.host = host return real(host, u, v) end
+    WorldMapFrame.GetMapID = function() return 1411 end
+end""")()
+tick_map(0.01)
+check("the map under its view changes: laid out again on the new one", G.OM.host == 1411, G.OM.host)
+
+L.eval("""function(ns)
+    OpenMapAPI.IsStitched = function() return false end
+    OM.callbacks["OpenMap_StitchedChanged"](false)
+end""")(ns)
+check("OpenMap showing the game's own map: back to the usual rules (a continent: none)",
+      len(pins(G.CANVAS)) == 0)
+L.execute("OpenMapAPI = nil; WorldMapFrame.GetPinFrameLevelsManager = nil")
 
 # minimap: 140 wide, zoomed out (466.67 yards across): 0.3 pixels a yard
 L.execute("MOCK.RunTimers()")

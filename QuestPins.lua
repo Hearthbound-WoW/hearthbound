@@ -5,7 +5,8 @@ local ADDON_NAME, ns = ...
 -- level, coloured like the quest log); click it to set a map marker.
 --
 -- Drawn by this file alone: world map pins sit on the map's canvas (kept the
--- same size on screen however far you zoom), minimap pins are placed from your
+-- same size on screen however far you zoom, and on OpenMap's stitched map
+-- placed through its API, above its art), minimap pins are placed from your
 -- position and the minimap's zoom each moment it's shown.
 
 local format = string.format
@@ -23,6 +24,7 @@ local MINIMAP_YARDS = {
     indoor = { [0] = 300, 240, 180, 120, 80, 50 },
 }
 local MINIMAP_TICK = 0.05 -- seconds between minimap moves while you walk
+local RETRY_SECONDS = 0.5 -- the world map open with no pin placed: try again this often
 local ZONE_MAP_TYPE = 3   -- Enum.UIMapType.Zone: zones, cities and smaller maps get pins
 
 local groups = {}         -- what's pinned now
@@ -238,25 +240,97 @@ local function CanvasScale(map)
     return type(scale) == "number" and scale > 0 and scale or 1
 end
 
-local shownScale
+-- The size to draw pins at so they look the same on screen however far the
+-- map is zoomed: the map window's own scale over the canvas's (the canvas grows
+-- as you zoom in; some map addons scale it themselves)
+local function PinScale(map, canvas)
+    local mapScale, canvasScale = Safe(map.GetEffectiveScale, map), Safe(canvas.GetEffectiveScale, canvas)
+    if type(mapScale) == "number" and type(canvasScale) == "number" and canvasScale > 0 then
+        return mapScale / canvasScale
+    end
+    return 1 / CanvasScale(map)
+end
+
+---------------------------------------------------------------------------
+-- OpenMap (a seamless world map, every zone stitched together): its art covers
+-- the canvas at the level other pins use, and the map under its view is often
+-- a continent. While it's showing its stitched map, pins go where its own API
+-- says on the map underneath, and above its art and its own icons.
+---------------------------------------------------------------------------
+local openMapHooked = false
+local function OpenMap()
+    local api = rawget(_G, "OpenMapAPI")
+    if type(api) ~= "table" or not Safe(api.IsStitched) then return nil end
+    return api
+end
+
+local function HookOpenMap()
+    local api = rawget(_G, "OpenMapAPI")
+    if openMapHooked or type(api) ~= "table" or type(api.RegisterCallback) ~= "function" then return end
+    openMapHooked = true
+    -- (its map switching between stitched and the game's own; the map under the view
+    -- changing is the world map's own OnMapChanged, hooked below)
+    pcall(api.RegisterCallback, ADDON_NAME, "OpenMap_StitchedChanged", function() ns.LayoutQuestPinsWorld() end)
+    pcall(api.RegisterCallback, ADDON_NAME, "OpenMap_ViewChanged", function() ns.LayoutQuestPinsWorld() end)
+    pcall(api.RegisterCallback, ADDON_NAME, "OpenMap_Showing", function() ns.LayoutQuestPinsWorld() end)
+end
+
+-- where a group sits on the canvas of the map under OpenMap's view (0-1 is that
+-- map; the view shows past it, so other values are fine too)
+local function OnStitched(api, g, host)
+    if not g.u then
+        -- (nil while its map is still being put together, the first time it opens: asked again next time)
+        local u, v = Safe(api.WorldFromMap, g.mapID, g.x / 100, g.y / 100)
+        if type(u) ~= "number" or type(v) ~= "number" then return nil end
+        g.u, g.v = u, v
+    end
+    local x, y = Safe(api.MapFromWorld, host, g.u, g.v)
+    if type(x) == "number" and type(y) == "number" then return x, y end
+end
+
+-- the frame level that shows over the map: OpenMap's art and its own icons
+-- (a town's vendors and flight masters) when it's stitched
+local OPENMAP_ICON_LEVELS = 6
+local function PinLevel(map, canvas, api)
+    local level = (canvas:GetFrameLevel() or 0) + 2000
+    if api then
+        local top = Safe(api.ArtTopLevel)
+        if type(top) == "number" then level = math.max(level, top + 2) end
+        local levels = Safe(map.GetPinFrameLevelsManager, map)
+        local icons = type(levels) == "table" and Safe(levels.GetValidFrameLevel, levels, "PIN_FRAME_LEVEL_OPENMAP_ICONS")
+        if type(icons) == "number" then level = math.max(level, icons + OPENMAP_ICON_LEVELS) end
+    end
+    return level
+end
+
+-- what the last layout was for (the map underneath, OpenMap's map or the game's,
+-- the pins' size) and how many it placed: the map's watcher lays them out again
+-- when any of that changes, and keeps trying while none could be placed
+local laidOut, placed = nil, 0
+local function LayoutKey(map, canvas)
+    return format("%s:%s:%.3f", tostring(Safe(map.GetMapID, map)), OpenMap() and "stitched" or "own", PinScale(map, canvas))
+end
+
 local function LayoutWorld()
+    HookOpenMap()
     local canvas, map = Canvas()
     if not (canvas and map and map:IsShown()) then return end
     local mapID = map.GetMapID and Safe(map.GetMapID, map)
     local info = mapID and Safe(C_Map.GetMapInfo, mapID)
+    local stitched = mapID and OpenMap()
     local used = 0
-    if ns.db.questPins and info and (info.mapType or ZONE_MAP_TYPE) >= ZONE_MAP_TYPE then
+    if ns.db.questPins and info and (stitched or (info.mapType or ZONE_MAP_TYPE) >= ZONE_MAP_TYPE) then
         local w, h = canvas:GetWidth(), canvas:GetHeight()
-        -- the canvas grows as you zoom in: shrink the pins back to the same size on screen
-        local scale = 1 / CanvasScale(map)
-        shownScale = scale
+        local scale = PinScale(map, canvas)
+        local level = PinLevel(map, canvas, stitched)
         for _, g in ipairs(groups) do
-            local x, y = OnMap(g, mapID)
+            local x, y
+            if stitched then x, y = OnStitched(stitched, g, mapID) else x, y = OnMap(g, mapID) end
             if x then
                 used = used + 1
                 local pin = Acquire(worldPool, used, canvas, WORLD_SIZE, g)
                 pin:SetScale(scale)
-                pin:SetFrameLevel((canvas:GetFrameLevel() or 0) + 2000)
+                pin:SetFrameLevel(level)
                 pin:ClearAllPoints()
                 pin:SetPoint("CENTER", canvas, "TOPLEFT", x * w / scale, -y * h / scale)
                 pin:Show()
@@ -264,6 +338,7 @@ local function LayoutWorld()
         end
     end
     HideFrom(worldPool, used + 1)
+    laidOut, placed = LayoutKey(map, canvas), used
 end
 ns.LayoutQuestPinsWorld = LayoutWorld
 
@@ -357,8 +432,16 @@ local function Hook()
         if map.OnMapChanged then hooksecurefunc(map, "OnMapChanged", LayoutWorld) end
         map:HookScript("OnShow", LayoutWorld)
         local watcher = CreateFrame("Frame", nil, map)
-        watcher:SetScript("OnUpdate", function()
-            if #groups > 0 and math.abs((1 / CanvasScale(map)) - (shownScale or 0)) > 0.001 then LayoutWorld() end
+        local retry = 0
+        watcher:SetScript("OnUpdate", function(_, elapsed)
+            if #groups == 0 then return end
+            local canvas = Canvas()
+            if not canvas then return end
+            retry = retry - (elapsed or 0)
+            if LayoutKey(map, canvas) ~= laidOut or (placed == 0 and retry <= 0) then
+                retry = RETRY_SECONDS
+                LayoutWorld()
+            end
         end)
     end
     -- the minimap: follow the player

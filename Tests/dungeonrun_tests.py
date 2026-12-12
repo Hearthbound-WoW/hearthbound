@@ -209,6 +209,74 @@ fire("PLAYER_ENTERING_WORLD")
 G.MOCK.RunTimers()
 check("back an hour later: a new run", ns.DungeonRunState().xp == 0, ns.DungeonRunState().xp)
 
+# the loading screen: every portrait's 3D model let go before it (a model still tied to a
+# creature of the dungeon you're leaving hung the loading screen), and back after it
+L.execute("""
+for _, p in ipairs(HearthboundDungeonRun._children) do
+    local m = rawget(p, "model")
+    if m then
+        m.ClearModel = function(self) self._cleared = (self._cleared or 0) + 1 self._unit, self._display = nil, nil end
+        m.SetUnit = function(self, u) self._unit = u return true end
+        m.SetDisplayInfo = function(self, d) self._display, self._unit = d, nil end
+        m.GetDisplayInfo = function(self) return self._unit and 4242 or self._display end
+        m.SetCreature = function(self, id) self._creature = id end
+    end
+end
+W.units = { target = { name = "Mutanus the Devourer", dead = false, hostile = true } }
+UnitName = function(u) local x = W.units[u] return x and x.name end
+UnitIsDead = function(u) local x = W.units[u] return x and x.dead end
+UnitCanAttack = function(_, u) local x = W.units[u] return x and x.hostile end
+""")
+mutanus = L.eval("""function()
+    for _, p in ipairs(HearthboundDungeonRun._children) do
+        if rawget(p, "model") and p.entry and p.entry.name == "Mutanus the Devourer" then return p end
+    end
+end""")
+fire("PLAYER_TARGET_CHANGED")
+p = mutanus()
+check("a boss in sight: its face from the creature itself", p is not None and p.model._unit == "target",
+      p and (p.model._unit, p.face, p.shownId))
+L.eval("function(p) p.model._scripts.OnModelLoaded(p.model) end")(p)
+check("...kept by its look once it's in, not tied to the creature", p.model._unit is None and p.model._display == 4242,
+      (p.model._unit, p.model._display))
+fire("PLAYER_TARGET_CHANGED")
+check("...and seen again, it stays that way (not tied to the creature again)", p.model._unit is None and p.model._display == 4242)
+fire("PLAYER_LEAVING_WORLD")
+models = L.eval("""function()
+    local out = {}
+    for _, p in ipairs(HearthboundDungeonRun._children) do
+        local m = rawget(p, "model")
+        if m and p.entry then out[#out + 1] = m end
+    end
+    return out
+end""")
+ms = list(models().values())
+check("leaving: every portrait's model let go before the loading screen",
+      ms and all((m._cleared or 0) > 0 and m._unit is None and not m._shown for m in ms),
+      [(m._cleared, m._unit, m._shown) for m in ms])
+check("...and the window put away", not win._shown)
+fire("LOADING_SCREEN_ENABLED")
+fire("PLAYER_TARGET_CHANGED")
+ns.RefreshDungeonRun()
+check("during the loading screen: nothing drawn, no creature's model taken", not win._shown and p.model._unit is None,
+      (win._shown, p.model._unit))
+L.execute("W.inside = false")
+fire("PLAYER_ENTERING_WORLD")
+check("in the new place, the loading screen still up: still nothing drawn", ns.DungeonRunLoading() and not win._shown)
+fire("LOADING_SCREEN_DISABLED")
+G.MOCK.RunTimers()
+check("the loading screen gone: the window carries on as usual (outside: not shown)",
+      not ns.DungeonRunLoading() and not win._shown)
+fire("PLAYER_LEAVING_WORLD")
+fire("LOADING_SCREEN_ENABLED")
+L.execute("W.inside = true W.now = W.now + 30")
+fire("PLAYER_ENTERING_WORLD")
+fire("LOADING_SCREEN_DISABLED")
+G.MOCK.RunTimers()
+ms = list(models().values())
+check("back in: the window and its faces again", win._shown and ms and all(m._shown for m in ms),
+      (win._shown, [m._shown for m in ms]))
+
 # a reset: the game's message, then back in soon - a new run, its bosses not killed
 L.eval("function(ns) ns.AddXPSource('kill', 50) end")(ns)
 fire("ENCOUNTER_END", 1, "Lady Anacondra", 1, 5, 1)
