@@ -10,6 +10,14 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.16.1", items = {
+        { "No more stuck loading screens",
+          "Leaving a dungeon with the run window open could hang the loading screen for good. The window's boss faces now let go before the loading screen and come back after it.",
+          settings = "dungeons" },
+        { "Quest markers on OpenMap's map",
+          "With OpenMap, the ! and ? markers show on its big map straight away, above its art and icons, and stay put as you pan and zoom.",
+          settings = "quests" },
+    } },
     { version = "0.16.0", items = {
         { "A guide for every dungeon and key",
           "Each dungeon has a guide of its own: pick up its quests (and the ones they need first), go in, do them, hand them in. So do the attunements and keys - the Shadowforge Key, Molten Core, Onyxia and more. Open one from the guide's ... menu; << Route takes you back to the step you left.",
