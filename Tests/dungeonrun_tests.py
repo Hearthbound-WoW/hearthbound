@@ -66,6 +66,14 @@ EJ_GetCreatureInfo = function(j, encounter)
     if encounter == 475 and j == 1 then return 1, "Lady Anacondra", "", 4060, "ej-anacondra" end
 end
 SetPortraitTexture = function(tex, unit) tex._portraitOf = unit end
+-- (the game's flat portrait of a creature: it has none for display 999)
+SetPortraitTextureFromCreatureDisplayID = function(tex, d) if d ~= 999 then tex:SetTexture("portrait" .. d) end end
+-- every frame made, by kind: the run window must never make a 3D model
+MADE = {}
+do
+    local real = CreateFrame
+    CreateFrame = function(kind, ...) MADE[#MADE + 1] = kind return real(kind, ...) end
+end
 """)
 L.eval("""function(ns)
     ns.RealDungeonBosses, ns.RealBossLooks = ns.DungeonBosses, ns.BOSS_LOOKS
@@ -107,28 +115,12 @@ check("a boss that's a rare spawn: in the rares' row, as it isn't always there",
       kresh is not None and kresh.rare and win.rareLabel._shown and "not always there" in str(win.rareLabel._text))
 check("...the others in the bosses' row", all(not p.rare for p in ps if p.entry.name != "Kresh"))
 ana = next((p for p in ps if p.entry.name == "Lady Anacondra"), None)
-check("a boss in the Adventure Guide: its model from the guide", ana is not None and ana.display == 4060, ana and ana.display)
-check("...shown straight away (the client doesn't always say a model has loaded)", ana.face == "model"
-      and ana.model._alpha == 1 and not ana.icon._shown, (ana.face, ana.model._alpha))
+check("a boss in the Adventure Guide: the game's flat portrait of it", ana is not None and ana.face == "portrait"
+      and ana.icon._texture == "portrait4060" and "Adventure Guide" in ana.source, ana and (ana.face, ana.icon._texture, ana.source))
 cob = next((p for p in ps if p.entry.name == "Lord Cobrahn"), None)
-check("one that isn't: its own model, as its NPC from QuestieDB", cob is not None and cob.npc == 3669, cob and cob.npc)
-check("...a skull while the game doesn't have it to hand", cob.icon._shown and "Skull" in str(cob.icon._texture)
-      and cob.model._alpha == 0)
-L.eval("""function(p)
-    p.model._sets = 0
-    p.model.SetCreature = function(self, id) self._sets = self._sets + 1 end
-end""")(cob.model._parent)
-G.MOCK.time = G.MOCK.time + 6
-ns.RefreshDungeonRun()
-check("...and asks the game again every few seconds", cob.model._sets == 1, cob.model._sets)
-L.eval("function(m) m.GetDisplayInfo = function() return 555 end end")(cob.model)
-cob.model._scripts.OnModelLoaded(cob.model)
-check("...its model in: shown instead of the skull", cob.face == "model" and cob.model._alpha == 1 and not cob.icon._shown,
-      (cob.face, cob.model._alpha))
-check("...and remembered, for next time", ns.db.bossLooks["lord cobrahn"] == 555)
-G.MOCK.time = G.MOCK.time + 6
-ns.RefreshDungeonRun()
-check("...and not asked for again", cob.model._sets == 1 and cob.face == "model", cob.model._sets)
+check("one that isn't: a skull", cob is not None and cob.face == "skull" and "Skull" in str(cob.icon._texture))
+check("no 3D models in the window: live ones could hang the loading screen on the way out",
+      not [k for k in G.MADE.values() if "Model" in str(k)] and all(p.model is None for p in ps), list(G.MADE.values()))
 mut = next(p for p in ps if p.entry.name == "Mutanus the Devourer")
 check("one with nothing to go on: a skull", mut.icon._shown and "Skull" in str(mut.icon._texture))
 L.execute("""
@@ -138,8 +130,11 @@ UnitIsDead = function(u) local x = W.units[u] if x then return x.dead end end
 UnitCanAttack = function(_, u) local x = W.units[u] return x and x.hostile or false end
 """)
 fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
-check("...until you see it: its portrait, and its model from the creature itself",
+check("...until you see it: its portrait",
       mut.icon._portraitOf == "nameplate1" and mut.source == "seen now", (mut.icon._portraitOf, mut.source))
+ns.RefreshDungeonRun()
+check("...which stays", mut.face == "portrait" and mut.source == "seen now", (mut.face, mut.source))
+fire("NAME_PLATE_UNIT_ADDED", "nameplate1")
 L.execute("W.units = {}")
 before = len(G.MOCK.printed)
 L.eval("function(ns) SlashCmdList.HEARTHBOUND('run faces') end")(ns)
@@ -209,73 +204,18 @@ fire("PLAYER_ENTERING_WORLD")
 G.MOCK.RunTimers()
 check("back an hour later: a new run", ns.DungeonRunState().xp == 0, ns.DungeonRunState().xp)
 
-# the loading screen: every portrait's 3D model let go before it (a model still tied to a
-# creature of the dungeon you're leaving hung the loading screen), and back after it
-L.execute("""
-for _, p in ipairs(HearthboundDungeonRun._children) do
-    local m = rawget(p, "model")
-    if m then
-        m.ClearModel = function(self) self._cleared = (self._cleared or 0) + 1 self._unit, self._display = nil, nil end
-        m.SetUnit = function(self, u) self._unit = u return true end
-        m.SetDisplayInfo = function(self, d) self._display, self._unit = d, nil end
-        m.GetDisplayInfo = function(self) return self._unit and 4242 or self._display end
-        m.SetCreature = function(self, id) self._creature = id end
-    end
-end
-W.units = { target = { name = "Mutanus the Devourer", dead = false, hostile = true } }
-UnitName = function(u) local x = W.units[u] return x and x.name end
-UnitIsDead = function(u) local x = W.units[u] return x and x.dead end
-UnitCanAttack = function(_, u) local x = W.units[u] return x and x.hostile end
-""")
-mutanus = L.eval("""function()
-    for _, p in ipairs(HearthboundDungeonRun._children) do
-        if rawget(p, "model") and p.entry and p.entry.name == "Mutanus the Devourer" then return p end
-    end
-end""")
-fire("PLAYER_TARGET_CHANGED")
-p = mutanus()
-check("a boss in sight: its face from the creature itself", p is not None and p.model._unit == "target",
-      p and (p.model._unit, p.face, p.shownId))
-L.eval("function(p) p.model._scripts.OnModelLoaded(p.model) end")(p)
-check("...kept by its look once it's in, not tied to the creature", p.model._unit is None and p.model._display == 4242,
-      (p.model._unit, p.model._display))
-fire("PLAYER_TARGET_CHANGED")
-check("...and seen again, it stays that way (not tied to the creature again)", p.model._unit is None and p.model._display == 4242)
-fire("PLAYER_LEAVING_WORLD")
-models = L.eval("""function()
-    local out = {}
-    for _, p in ipairs(HearthboundDungeonRun._children) do
-        local m = rawget(p, "model")
-        if m and p.entry then out[#out + 1] = m end
-    end
-    return out
-end""")
-ms = list(models().values())
-check("leaving: every portrait's model let go before the loading screen",
-      ms and all((m._cleared or 0) > 0 and m._unit is None and not m._shown for m in ms),
-      [(m._cleared, m._unit, m._shown) for m in ms])
-check("...and the window put away", not win._shown)
-fire("LOADING_SCREEN_ENABLED")
-fire("PLAYER_TARGET_CHANGED")
-ns.RefreshDungeonRun()
-check("during the loading screen: nothing drawn, no creature's model taken", not win._shown and p.model._unit is None,
-      (win._shown, p.model._unit))
+# leaving (walking out, a portal, a hearthstone): put away once you're out, and back with you
 L.execute("W.inside = false")
-fire("PLAYER_ENTERING_WORLD")
-check("in the new place, the loading screen still up: still nothing drawn", ns.DungeonRunLoading() and not win._shown)
-fire("LOADING_SCREEN_DISABLED")
-G.MOCK.RunTimers()
-check("the loading screen gone: the window carries on as usual (outside: not shown)",
-      not ns.DungeonRunLoading() and not win._shown)
 fire("PLAYER_LEAVING_WORLD")
-fire("LOADING_SCREEN_ENABLED")
-L.execute("W.inside = true W.now = W.now + 30")
 fire("PLAYER_ENTERING_WORLD")
-fire("LOADING_SCREEN_DISABLED")
 G.MOCK.RunTimers()
-ms = list(models().values())
-check("back in: the window and its faces again", win._shown and ms and all(m._shown for m in ms),
-      (win._shown, [m._shown for m in ms]))
+check("out of the dungeon: the window's put away", not win._shown)
+L.execute("W.inside = true W.now = W.now + 30")
+fire("PLAYER_LEAVING_WORLD")
+fire("PLAYER_ENTERING_WORLD")
+G.MOCK.RunTimers()
+check("back in: the window again, with its faces", win._shown and all(p.icon._texture is not None for p in ps if p._shown))
+check("...still not one 3D model made", not [k for k in G.MADE.values() if "Model" in str(k)])
 
 # a reset: the game's message, then back in soon - a new run, its bosses not killed
 L.eval("function(ns) ns.AddXPSource('kill', 50) end")(ns)
@@ -365,13 +305,28 @@ looks = ns.RealBossLooks
 count = L.eval("function(t) local n = 0 for _ in pairs(t or {}) do n = n + 1 end return n end")(looks)
 check("Hearthbound ships the bosses' faces", count >= 200 and looks["rethilgore"] == 524, count)
 L.eval("function(ns) ns.BOSS_LOOKS = ns.RealBossLooks end")(ns)
+for c in win._children.values():
+    if c.entry is not None:
+        c.faceOf = None  # (the faces looked up again, now there's a list)
 ns.DungeonRunCommand('new')
 shown = [c for c in win._children.values() if c.entry is not None and c._shown]
 ana = next(c for c in shown if c.entry.name == "Lady Anacondra")
 check("...a boss you've never met: a picture of its face, from the start", ana.display == looks["lady anacondra"]
       and ana.source == "Hearthbound's pictures" and ana.face == "picture", (ana.display, ana.source, ana.face))
-check("...shown, not a skull", ana.icon._shown and str(ana.icon._texture).endswith("Bosses\\" + str(ana.display))
-      and ana.model._alpha == 0, (ana.icon._texture, ana.model._alpha))
+check("...shown, not a skull", ana.icon._shown and str(ana.icon._texture).endswith("Bosses\\" + str(ana.display)), ana.icon._texture)
+cobrahn, kresh_look = looks["lord cobrahn"], looks["kresh"]
+# a look an earlier version learnt: only for a boss the list doesn't have (some were learnt wrong)
+L.eval("function(ns) ns.db.bossLooks = { ['lady anacondra'] = 4242, ['lord cobrahn'] = 555, kresh = 999 } ns.BOSS_LOOKS['lord cobrahn'], ns.BOSS_LOOKS.kresh = nil, nil end")(ns)
+for c in shown:
+    c.faceOf = None
+ns.RefreshDungeonRun()
+cob = next(c for c in shown if c.entry.name == "Lord Cobrahn")
+kre = next(c for c in shown if c.entry.name == "Kresh")
+check("a look learnt before: the list's own comes first", ana.display == looks["lady anacondra"], ana.display)
+check("...used for a boss the list doesn't have", cob.icon._texture == "portrait555" and cob.source == "seen before",
+      (cob.icon._texture, cob.source))
+check("...a skull when the game has no portrait of it", kre.face == "skull" and "Skull" in str(kre.icon._texture), kre.face)
+L.eval("function(ns, a, b) ns.BOSS_LOOKS['lord cobrahn'], ns.BOSS_LOOKS.kresh, ns.db.bossLooks = a, b, nil end")(ns, cobrahn, kresh_look)
 pics = L.eval("function(ns) local t = {} for d in pairs(ns.BOSS_PICTURES or {}) do t[#t + 1] = d end return t end")(ns)
 pics = list(pics.values())
 gone = [d for d in pics if not os.path.exists(os.path.join(ADDON, "Media", "Bosses", "%d.tga" % d))]

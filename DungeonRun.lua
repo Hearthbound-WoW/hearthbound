@@ -19,9 +19,9 @@ local ADDON_NAME, ns = ...
 -- seen alive again (your target, the mouse, a nameplate).
 --
 --   ns.DungeonRunState()   the run as it stands (also for the tests)
--- Faces: the Adventure Guide's model when this client's guide has the boss, else the
--- creature's own - which the game only has once you've been near it, so the window keeps
--- asking, takes it from the boss itself when you see it, and remembers it for next time.
+-- Faces: flat pictures only - the ones Hearthbound ships, else the game's own portrait of the
+-- boss, else (until you've seen it) a skull. Never 3D models: with live ones in this window,
+-- this client's picture could stay on the loading screen for good when you left the dungeon.
 --
 -- "End run & post to party" stops the clock (and the XP and gold) where they are and posts
 -- the run's line to your party; going in again after that is a new run.
@@ -44,8 +44,6 @@ local SKULL_MARK = 8
 local frame
 local portraits = {}
 local held = false -- a fight held the layout back: lay it out when it's over
-local loading = false -- a loading screen is up: no models, nothing redrawn
-local LOADING_GIVE_UP = 20 -- seconds after you're in a new place that the window waits for the loading screen to go
 
 local function Combat() return InCombatLockdown and InCombatLockdown() or false end
 
@@ -314,49 +312,7 @@ local function Stat(parent, label, x)
     return v
 end
 
--- what a boss looks like, learnt once the game has shown it: its creature display ID by
--- name (for every character), so its face is there from the start next time
-local function Looks()
-    ns.db.bossLooks = ns.db.bossLooks or {}
-    return ns.db.bossLooks
-end
-
--- the creature's NPC ID, for its model: known already (a rare), else by its name
-local function NpcId(e)
-    if e.npc then return e.npc end
-    local ids = ns.QuestieIdsByName and ns.QuestieIdsByName("Npc", e.name)
-    if type(ids) == "table" and ids[1] then e.npc = ids[1] end
-    return e.npc
-end
-
-local Paint
-
--- the model's in: show it, and remember what it looks like (for next time - this one stays)
-local function Learn(p)
-    local e = p.entry
-    if not e or p.face == "picture" then return end -- (a picture of it already: that stays)
-    p.face, p.tries = "model", 99
-    local ok, display = pcall(p.model.GetDisplayInfo, p.model)
-    if ok and type(display) == "number" and not ns.IsSecret(display) and display > 0 then
-        Looks()[e.name:lower()] = display
-        p.shownId, p.display = e.name .. "|" .. tostring(display), display
-        -- a face taken from the creature itself: the same look by its display ID from now on,
-        -- so the model isn't tied to a creature that goes when you leave
-        if p.fromUnit then
-            p.fromUnit = nil
-            pcall(p.model.SetDisplayInfo, p.model, display)
-            pcall(p.model.SetPortraitZoom, p.model, 1)
-        end
-    end
-end
-
-local function Loaded(p)
-    if loading then return end
-    Learn(p)
-    if p.entry then Paint(p, p.entry, p.rare) end
-end
-
--- a round portrait: the creature's own 3D face in a ring, crossed off once it's down.
+-- a round portrait: the creature's face in a ring, crossed off once it's down.
 -- Clicking it runs its macro: target that creature, and mark it with a skull
 local function Portrait(i)
     local p = portraits[i]
@@ -373,13 +329,7 @@ local function Portrait(i)
     p.back:SetAllPoints()
     p.back:SetTexture(MEDIA .. "Ring")
     p.back:SetVertexColor(0, 0, 0, 0.6)
-    -- (always shown, so it keeps loading; see-through until its model is in)
-    p.model = CreateFrame("PlayerModel", nil, p)
-    p.model:SetPoint("TOPLEFT", 3, -3)
-    p.model:SetPoint("BOTTOMRIGHT", -3, 3)
-    p.model:SetAlpha(0)
-    pcall(p.model.SetScript, p.model, "OnModelLoaded", function() pcall(Loaded, p) end)
-    -- a picture until then (or for good), cut round
+    -- its face, cut round
     p.icon = p:CreateTexture(nil, "ARTWORK")
     p.icon:SetPoint("TOPLEFT", 3, -3)
     p.icon:SetPoint("BOTTOMRIGHT", -3, 3)
@@ -392,7 +342,7 @@ local function Portrait(i)
     -- the corners round the face, in the window's colour, and the ring over them
     local over = CreateFrame("Frame", nil, p)
     over:SetAllPoints()
-    over:SetFrameLevel(p.model:GetFrameLevel() + 2)
+    over:SetFrameLevel(p:GetFrameLevel() + 2)
     p.mask = over:CreateTexture(nil, "ARTWORK")
     p.mask:SetAllPoints()
     p.mask:SetTexture(MEDIA .. "RoundMask")
@@ -436,99 +386,63 @@ local function Macro(p, e)
     end
 end
 
--- load its model: by display ID (the guide's, or one learnt) or as its NPC
-local function LoadModel(p)
-    if p.display then
-        pcall(p.model.SetDisplayInfo, p.model, p.display)
-    elseif p.npc then
-        pcall(p.model.SetCreature, p.model, p.npc)
-    end
-    pcall(p.model.SetPortraitZoom, p.model, 1)
-    p.modelAt = GetTime()
+-- the game's own flat portrait of a creature, by its display ID (false: it has none to give)
+local function GamePortrait(icon, display)
+    local draw = rawget(_G, "SetPortraitTextureFromCreatureDisplayID")
+    if not (draw and display) then return false end
+    icon:SetTexture(nil)
+    return pcall(draw, icon, display) and icon:GetTexture() ~= nil
 end
 
--- its face: a 3D model - what it looked like before, the look Hearthbound ships for it
--- (BossLooks.lua), the Adventure Guide's, or the creature's own once the game has it to hand
--- (asked again every few seconds, as the game only has a creature once it's been near one) -
--- and a picture till then: the guide's, its portrait from when you saw it, or a skull
+-- its face, drawn once for each creature: the picture Hearthbound ships (Media\Bosses), the
+-- game's portrait of the look it's known by (BossLooks.lua, the Adventure Guide's, or one an
+-- earlier version learnt), the guide's picture, or a skull - till you see it (Seen)
 local function SetFace(p, e)
+    if p.faceOf == e.name then return end
+    p.faceOf = e.name
+    local name = e.name:lower()
     local run = Run()
     local art = run and run.key and ns.DungeonBossArt and ns.DungeonBossArt(run.key)
-    art = art and art[e.name:lower()]
-    local learnt = Looks()[e.name:lower()]
-    local shipped = ns.BOSS_LOOKS and ns.BOSS_LOOKS[e.name:lower()]
-    -- a picture of its face that Hearthbound ships (Media\Bosses): that, as it is - nothing to load
-    local pics = ns.BOSS_PICTURES or {}
-    local pic = (learnt and pics[learnt] and learnt) or (shipped and pics[shipped] and shipped)
-    if pic then
-        local want = e.name .. "|picture " .. pic
-        if p.shownId ~= want then
-            p.shownId, p.face, p.tries, p.modelAt = want, "picture", 99, nil
-            p.display, p.npc, p.captured, p.source = pic, nil, nil, "Hearthbound's pictures"
-            p.model:ClearModel()
-            p.icon:SetTexture(MEDIA .. "Bosses\\" .. pic)
-            p.icon:SetTexCoord(0, 1, 0, 1)
-        end
-        return
-    end
-    local display = learnt or shipped or (art and art.display)
-    local npc = not display and NpcId(e) or nil
-    local want = e.name .. "|" .. tostring(display or npc)
-    if p.shownId ~= want then
-        p.shownId, p.face, p.tries = want, nil, 0
-        p.display, p.npc = display, npc
-        p.source = learnt and "seen before" or shipped and "Hearthbound's list" or display and "the Adventure Guide"
-            or npc and ("its NPC, " .. npc) or nil
-        p.model:ClearModel()
-        p.modelAt = nil
-        if display or npc then LoadModel(p) end
-        -- a display ID is one the game's files have (ours are checked against them, a learnt one
-        -- came from the game, the guide's is its own): shown straight away - this client doesn't
-        -- always say when such a model has loaded. Only a creature asked for by its NPC waits
-        if display then p.face = "model" end
-        if p.captured ~= e.name then
-            p.captured = nil
-            if art and art.icon then
-                p.icon:SetTexture(art.icon)
-                p.icon:SetTexCoord(0.2, 0.7, 0, 1) -- (the guide's pictures are wide: the face)
-            else
-                p.icon:SetTexture(SKULL)
-                p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            end
-        end
-    end
-    -- not in yet: look again, and every few seconds ask the game again
-    if p.face ~= "model" and p.modelAt then
-        local ok, file = pcall(p.model.GetModelFileID, p.model)
-        if ok and file and not ns.IsSecret(file) and file ~= 0 then
-            Learn(p)
-        elseif GetTime() - p.modelAt > 5 and (p.tries or 0) < 24 then
-            p.tries = (p.tries or 0) + 1
-            LoadModel(p)
-        end
+    art = art and art[name]
+    -- (a learnt look comes last: some were learnt from the boss that had the portrait before)
+    local shipped, learnt = ns.BOSS_LOOKS and ns.BOSS_LOOKS[name], ns.db.bossLooks and ns.db.bossLooks[name]
+    local display = shipped or (art and art.display) or learnt
+    p.display = display
+    if display and ns.BOSS_PICTURES and ns.BOSS_PICTURES[display] then
+        p.face, p.source = "picture", "Hearthbound's pictures"
+        p.icon:SetTexture(MEDIA .. "Bosses\\" .. display)
+        p.icon:SetTexCoord(0, 1, 0, 1)
+    elseif GamePortrait(p.icon, display) then
+        p.face = "portrait"
+        p.source = shipped and "Hearthbound's list" or display ~= learnt and "the Adventure Guide" or "seen before"
+        p.icon:SetTexCoord(0, 1, 0, 1)
+    elseif art and art.icon then
+        p.face, p.source = "guide", "the Adventure Guide"
+        p.icon:SetTexture(art.icon)
+        p.icon:SetTexCoord(0.2, 0.7, 0, 1) -- (the guide's pictures are wide: the face)
+    else
+        p.face, p.source = "skull", nil
+        p.icon:SetTexture(SKULL)
+        p.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     end
 end
 
 -- how it looks: its face, and crossed off once it's down (any time, a fight too)
-function Paint(p, e, rare)
+local function Paint(p, e, rare)
     p.entry, p.rare = e, rare
     SetFace(p, e)
     local down = e.killedAt ~= nil
     local g = ns.color.gold
     p.ring:SetVertexColor(down and 0.45 or (rare and 0.55 or g[1]), down and 0.45 or (rare and 0.78 or g[2]),
         down and 0.47 or (rare and 1 or g[3]), 1)
-    local model = p.face == "model"
-    p.model:SetAlpha(model and (down and 0.4 or 1) or 0)
-    p.icon:SetShown(not model)
     p.icon:SetDesaturated(down)
     p.icon:SetAlpha(down and 0.5 or 1)
     p.cross:SetShown(down)
 end
 
--- one of the run's creatures in sight (your target, the mouse, a nameplate): the game has it
--- to hand now - its portrait, and its model from the creature itself
+-- one of the run's creatures in sight (your target, the mouse, a nameplate): one that's still
+-- a skull gets its portrait now, as your target's frame does
 local function Seen(unit)
-    if loading then return end
     local name = Safe(UnitName, unit)
     if type(name) ~= "string" then return end
     -- (one of a wing's bosses: that's the wing you're in)
@@ -536,16 +450,10 @@ local function Seen(unit)
     if run and run.enteredAt and not run.ended and WingOf(run, name) then ns.RefreshDungeonRun() end
     for _, p in ipairs(portraits) do
         local e = p.entry
-        if e and p:IsShown() and Same(e.name, name) and p.face ~= "model" and p.face ~= "picture" then
-            if p.captured ~= e.name and SetPortraitTexture and pcall(SetPortraitTexture, p.icon, unit) then
-                p.captured = e.name
-                p.icon:SetTexCoord(0, 1, 0, 1)
-            end
-            if pcall(p.model.SetUnit, p.model, unit) then
-                pcall(p.model.SetPortraitZoom, p.model, 1)
-                p.modelAt, p.tries, p.source, p.fromUnit = GetTime(), 99, "seen now", true
-            end
-            Paint(p, e, p.rare)
+        if e and p:IsShown() and Same(e.name, name) and p.face == "skull" and SetPortraitTexture
+            and pcall(SetPortraitTexture, p.icon, unit) then
+            p.face, p.source = "portrait", "seen now"
+            p.icon:SetTexCoord(0, 1, 0, 1)
         end
     end
 end
@@ -563,8 +471,7 @@ local function FacesReport()
         local e = p.entry
         if e and p:IsShown() then
             any = true
-            local how = p.face == "model" and "model" or (p.captured and "portrait (seen)") or "picture"
-            ns.Print(format("  %s%s: %s, from %s", e.name, p.rare and " (rare)" or "", how,
+            ns.Print(format("  %s%s: %s, from %s", e.name, p.rare and " (rare)" or "", p.face,
                 p.source or "nothing yet - the face comes once you've seen it"))
         end
     end
@@ -645,7 +552,6 @@ local function Try(fn, ...)
 end
 
 function ns.RefreshDungeonRun()
-    if loading then return end
     local run = Run()
     local combat = Combat()
     if not (frame and run and run.enteredAt and On() and not run.hidden) then
@@ -717,31 +623,6 @@ end
 ---------------------------------------------------------------------------
 -- Following the game
 ---------------------------------------------------------------------------
--- A loading screen (leaving the dungeon, going in, any zoning): every portrait's 3D model
--- is let go first - a model still tied to a creature of the place you're leaving hung this
--- client's loading screen for good - and the window put away and left alone till the new
--- place is in. The faces load again after.
-local function StartLoading()
-    if loading then return end
-    loading = true
-    for _, p in ipairs(portraits) do
-        pcall(p.model.ClearModel, p.model)
-        p.model:SetAlpha(0)
-        p.model:Hide()
-        p.shownId, p.face, p.modelAt, p.fromUnit = nil, nil, nil, nil
-    end
-    if frame and frame:IsShown() then
-        if Combat() then held = true else frame:Hide() end
-    end
-end
-
-local function DoneLoading()
-    if not loading then return end
-    loading = false
-    for _, p in ipairs(portraits) do p.model:Show() end
-end
-ns.DungeonRunLoading = function() return loading end
-
 local function Where()
     local name = DungeonHere()
     local run = Run()
@@ -771,9 +652,8 @@ local function SpotRares()
         for _, e in ipairs(run.rares) do if Same(e.name, r.name) then known = e end end
         if known then
             known.seen = true -- (a rare-spawn boss: it's up this time)
-            known.npc = known.npc or r.id
         elseif r.name then
-            run.rares[#run.rares + 1] = { name = r.name, npc = r.id, seen = true }
+            run.rares[#run.rares + 1] = { name = r.name, seen = true }
         end
     end
 end
@@ -842,27 +722,7 @@ table.insert(ns.inits, function()
     ns.On("PLAYER_TARGET_CHANGED", function() SeenAlive("target") Try(Seen, "target") end)
     ns.On("UPDATE_MOUSEOVER_UNIT", function() SeenAlive("mouseover") Try(Seen, "mouseover") end)
     ns.On("NAME_PLATE_UNIT_ADDED", function(_, unit) SeenAlive(unit) Try(Seen, unit) end)
-    -- the loading screen: models let go as it starts; back when it's gone (or, on a client
-    -- without those events, just after you're in the new place)
-    ns.On("PLAYER_LEAVING_WORLD", function() Try(StartLoading) end)
-    local screenEvents = ns.On("LOADING_SCREEN_ENABLED", function() Try(StartLoading) end)
-    screenEvents = ns.On("LOADING_SCREEN_DISABLED", function()
-        DoneLoading()
-        C_Timer.After(0.5, SafeWhere)
-    end) and screenEvents
-    ns.On("PLAYER_ENTERING_WORLD", function()
-        C_Timer.After(0.5, function()
-            if not screenEvents then DoneLoading() end
-            SafeWhere()
-        end)
-        -- (never left waiting: a loading screen that didn't say it had gone)
-        C_Timer.After(LOADING_GIVE_UP, function()
-            if loading then
-                DoneLoading()
-                SafeWhere()
-            end
-        end)
-    end)
+    ns.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(0.5, SafeWhere) end)
     ns.On("ZONE_CHANGED_NEW_AREA", function() C_Timer.After(0.5, SafeWhere) end)
     C_Timer.NewTicker(2, SpotRares)
     table.insert(ns.refreshers, SafeWhere)
