@@ -48,6 +48,10 @@ fire = L.eval("""function(event, ...)
 end""")
 fire("ADDON_LOADED", "Hearthbound")
 fire("PLAYER_LOGIN")
+panel = G.HearthboundXP
+check("the panel is off until you turn it on", ns.db.xp is False and not panel._shown, (ns.db.xp, panel._shown))
+ns.db.xp = True
+ns.RefreshAll()
 
 # build the class quests section (order 25) with a recording "add"
 notes = L.eval("""function(ns)
@@ -179,8 +183,8 @@ check("full: so are they", marks.full >= 3 and marks.full < marks.fullLines, (ma
 # The panel's sizes: full, compact and mini (one slim row: level, XP bar, %), switched by the
 # button in its corner, the setting or /hb panel
 panel = G.HearthboundXP
-check("the panel is off until you turn it on", ns.db.xp is False and not panel._shown, (ns.db.xp, panel._shown))
 slash = L.eval("function(msg) SlashCmdList.HEARTHBOUND(msg) end")
+slash("panel hide")
 before = ns.PanelSize()
 slash("panel")
 check("/hb panel with it hidden shows it, at the size it was", ns.db.xp and panel._shown and ns.PanelSize() == before, ns.PanelSize())

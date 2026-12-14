@@ -48,6 +48,8 @@ def addon(setup=""):
     end""")
     fire("ADDON_LOADED", "Hearthbound")
     fire("PLAYER_LOGIN")
+    ns.db.xp = True  # the levelling panel is off by default: measured with it on
+    ns.RefreshAll()
     return L, ns
 
 
