@@ -56,6 +56,8 @@ tools into one window, and keeps a record of each character's journey to 60.
 
 **Levelling panel**
 - XP bar, XP/hour and time-to-level, plus a restyled game XP bar
+- Off until you turn it on: the first-time setup asks, and there's a switch in
+  Settings and `/hb panel show`
 - Three sizes, switched from the button in its corner or `/hb panel`: full, compact
   (the most useful line of each section) or mini (one slim row: level, XP bar and %)
 - Road to 60: forecasts play time needed for each milestone level
@@ -149,7 +151,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 | `/hb targets` | Quest targets window |
 | `/hb pickup [dungeon]` | Dungeon pick-up guide |
 | `/hb run [new / faces]` | The dungeon run window: show it again, start the run over, or say where each portrait's face comes from |
-| `/hb panel [full / compact / mini / hide / show]` | The levelling panel's size, or hide it |
+| `/hb panel [full / compact / mini / hide / show]` | Show or hide the levelling panel, or change its size |
 | `/hb goal <level>` | Set a session goal |
 | `/hb left` / `left <n>` / `left clear` | Quests you walked away from |
 | `/hb accept` | Toggle auto accept |

@@ -51,7 +51,14 @@ step = L.eval("""function()
     MOCK.timers = {}
     for _, fn in ipairs(t) do pcall(fn) end
 end""")
+# saved by an earlier version, where the levelling panel was on by default
+L.execute("HearthboundDB = { xp = true }")
 fire("ADDON_LOADED", "Hearthbound")
+check("the levelling panel, on in older settings, is switched off", ns.db.xp is False, ns.db.xp)
+ns.db.xp = True
+fire("ADDON_LOADED", "Hearthbound")
+check("...only once: turned on again, it stays on", ns.db.xp is True, ns.db.xp)
+ns.db.xp = False
 fire("PLAYER_LOGIN")
 
 
@@ -70,6 +77,22 @@ for _ in range(6):
         break
 check("cinematic over: the intro shows", setup_shown())
 check("...and isn't marked seen yet", not ns.cdb.setupDone)
+# the setup asks about the levelling panel, and its tick box shows and hides it
+frame = G.HearthboundSetupFrame
+asked = None
+for _ in range(10):
+    if "Levelling panel" in str(frame.title._text):
+        asked = next((c for c in frame._children.values() if c.key == "xp"), None)
+        break
+    frame.next._scripts.OnClick(frame.next)
+check("the setup asks whether to show the levelling panel", asked is not None, frame.title._text)
+if asked:
+    ns.RefreshAll()
+    check("...unticked, and the panel hidden", not ns.db.xp and not G.HearthboundXP._shown)
+    asked._scripts.OnClick(asked)
+    check("...ticking it shows the panel", ns.db.xp is True and G.HearthboundXP._shown, ns.db.xp)
+    asked._scripts.OnClick(asked)
+    check("...unticking hides it", ns.db.xp is False and not G.HearthboundXP._shown, ns.db.xp)
 # an Escape the moment it appears (meant for the cinematic)
 G.HearthboundSetupFrame.Hide(G.HearthboundSetupFrame)
 G.HearthboundSetupFrame._scripts.OnHide(G.HearthboundSetupFrame)

@@ -4,7 +4,7 @@ local GetMeta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
 ns.version = GetMeta and GetMeta(ADDON_NAME, "Version") or "dev"
 
 ns.defaults = {
-    xp = true,
+    xp = false, -- the levelling panel: XP bar, XP per hour, time to level (asked in the setup)
     xpScale = 1,
     showTrainer = true,
     showUpcoming = true,
@@ -394,6 +394,11 @@ ns.On("ADDON_LOADED", function(_, name)
         HearthboundDB.leaveTownAlert = false
         HearthboundDB.leaveAlertOffApplied = true
     end
+    -- the levelling panel used to be on by default: switch it off once for existing settings
+    if not HearthboundDB.panelOffApplied then
+        HearthboundDB.xp = false
+        HearthboundDB.panelOffApplied = true
+    end
     HearthboundCharDB = HearthboundCharDB or {}
     HearthboundCharDB.owner = Owner() -- lets the backup find this character's data
     ns.db, ns.cdb = HearthboundDB, HearthboundCharDB
@@ -514,7 +519,11 @@ SlashCmdList.HEARTHBOUND = function(input)
             ns.RefreshAll()
             ns.Print("Levelling panel " .. (ns.db.xp and "shown." or "hidden - |cffc79c6e/hb panel show|r brings it back."))
         elseif size == "full" or size == "compact" or size == "mini" then
+            ns.db.xp = true -- asking for a size shows it
             ns.SetPanelSize(size)
+        elseif not ns.db.xp then
+            ns.db.xp = true -- hidden: show it as it was, and change the size next time
+            ns.RefreshAll()
         else
             ns.CyclePanelSize()
         end
@@ -574,7 +583,7 @@ SlashCmdList.HEARTHBOUND = function(input)
         ns.Print("/hb guide arrow debug | flip - what the arrow sees | turn it round if it points backwards")
         ns.Print("/hb debug | export | import - debug report, settings profiles")
         ns.Print("/hb mem - this addon's memory and whether it's really growing")
-        ns.Print("/hb panel [full | compact | mini | hide | show] - the levelling panel's size (no word: the next size)")
+        ns.Print("/hb panel [full | compact | mini | hide | show] - the levelling panel: its size, or hide or show it (no word: show it, then the next size)")
         ns.Print("/hb targets - show or hide the quest targets window")
         ns.Print("/hb run [new|faces] - the dungeon run window: show it again, start the run over, or where its faces come from")
         ns.Print("/hb pickup [dungeon] - a guide to a dungeon's quests and what comes first, beside your route")

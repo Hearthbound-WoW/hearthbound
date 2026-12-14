@@ -358,7 +358,8 @@ local function BuildSettingsPage(page)
     -- Levelling panel: showing it, its size, and where it sits
     local col = In("panel")
     col:Header("Levelling panel")
-    col:Check("Show leveling panel", "xp", "The whole panel: XP bar, XP per hour, time to level and more.")
+    col:Check("Show the levelling panel", "xp",
+        "The window with your XP bar, XP per hour, time to level and more. Off until you turn it on. /hb panel show and /hb panel hide do the same.")
     col:Check("Quick buttons", "quickButtons",
         "Buttons along the bottom of the panel to open Quests, Dungeons, Stats, Journey, Alts, Cards and Settings, and to toggle the targets window, the guide and compact mode.")
     col:Check("Compact panel", "compactPanel",
