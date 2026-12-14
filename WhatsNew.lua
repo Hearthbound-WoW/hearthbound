@@ -10,6 +10,14 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.16.4", items = {
+        { "The guide stays put when you take a quest",
+          "Accepting a quest could send the guide leaping far ahead to whatever was close by. Now it keeps your place and moves to the next step you still need. Pick-ups come before quests to do, and a finished quest is still handed in when you're near.",
+          settings = "guide" },
+        { "Hearth and flight path steps aren't skipped",
+          "Taking the next quest early could skip setting your hearth or getting a flight path. Those steps now stay while you're standing by them.",
+          settings = "guide" },
+    } },
     { version = "0.16.3", items = {
         { "The game's own boss portraits",
           "The dungeon run window shows each boss's portrait as the game draws it, and 12 more bosses have one from the start. Some bosses in the new dungeons show a skull until you've seen them.",

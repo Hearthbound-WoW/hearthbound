@@ -786,8 +786,6 @@ end
 ---------------------------------------------------------------------------
 K.WINDOW = 25 -- how far ahead the guide looks for signs you've moved on
 K.NEAR_AHEAD = 150 K.NEAR_BEHIND = 150 -- how far either side of your place to look for steps close by
-K.PICKUP_AHEAD = 120 -- pick-ups close by from this far ahead in the route...
-K.CHAIN_AHEAD = 400 -- ...or this far, for the next part of a chain you've just opened up
 
 -- a quest whose earlier quest (QuestieDB) you've done: the next part of a chain
 local ChainOpenedRaw
@@ -1023,6 +1021,12 @@ local function PassedRaw(j)
         local known = FlightKnown(s)
         if known ~= nil then return known end -- not known yet: get it (or press >)
     end
+    -- standing by the inn or the flight master: taking the next quest early isn't
+    -- a reason to skip it
+    if s.t == "SH" or s.t == "FP" then
+        local d = Vector(s)
+        if d and d <= NearYards() then return false end
+    end
     -- other steps (travel, notes, training): done once the quest step that
     -- comes straight after them is (you got there), or is being skipped
     for k = j + 1, math.min(#list, j + K.WINDOW) do
@@ -1070,6 +1074,30 @@ local function PickupOpen(k, j, visitTarget)
             local sameVisit = visitTarget and o.target and o.target.id == visitTarget.id and o.target.kind == visitTarget.kind
             if not (sameVisit and StepInLog(o) and select(2, StepInLog(o))) then return false end
         end
+    end
+    return true
+end
+
+-- a quest in your log with no objectives at all (finished or not doesn't matter)
+function K.TalkOnly(q)
+    local objectives = C_QuestLog and C_QuestLog.GetQuestObjectives and Safe(C_QuestLog.GetQuestObjectives, q)
+    local lines = LeaderBoard(q)
+    if type(objectives) ~= "table" and not lines then return false end -- the game doesn't say
+    return #(type(objectives) == "table" and objectives or K.NONE) == 0 and #(lines or K.NONE) == 0
+end
+
+-- Can step k, ahead of your place j, be shown before it? Taking a quest mustn't
+-- send the guide leaping on through the route, so only a step of this part of it
+-- a little way on, and a quest to do only once the pick-ups before it are taken.
+-- A finished quest can be handed in from further ahead - but not one that's only
+-- "go and talk to": that's ready the moment you take it.
+function K.AheadOK(k, j)
+    local s = list[k]
+    if s.t == "T" and not K.TalkOnly(s.q) then return k - j <= K.NEAR_AHEAD end
+    if k - j > K.CLOSER_AHEAD or s.section ~= list[j].section then return false end
+    if s.t == "A" then return PickupOpen(k, j) end
+    for m = j, k - 1 do
+        if list[m].t == "A" and not Passed(m) and Doable(list[m]) then return false end
     end
     return true
 end
@@ -1134,21 +1162,19 @@ local function NearbyStep(j)
     local placeDoable = not QUEST_STEP[list[j].t] or Doable(list[j]) or NeedsPickup(list[j])
     if here and here <= near and placeDoable then return nil end
     local best, bestYards
-    local function Consider(k, d)
+    local function Consider(k, d, anywhere)
         if not (k and d) or k == j or not Doable(list[k]) then return end
+        if k > j and not anywhere and not K.AheadOK(k, j) then return end
         -- the one you were going to keeps it unless another is clearly closer
         if lastNearby == list[k].i then d = d - 15 end
         if not bestYards or d < bestYards then best, bestYards = k, d end
     end
-    -- ahead of your place: quests you've got, pick-ups you can take now, and
-    -- (further) the next part of a chain you've just opened
-    for k = j + 1, math.min(#list, j + K.CHAIN_AHEAD) do
+    -- ahead of your place (K.AheadOK: hand-ins, and the next few steps)
+    for k = j + 1, math.min(#list, j + K.NEAR_AHEAD) do
         local s = list[k]
-        local ok = k - j <= K.NEAR_AHEAD
-        if s.t == "A" then ok = k - j <= K.PICKUP_AHEAD or (s.q and ChainOpened(s.q)) end
-        if ok then
+        if s.t == "T" or k - j <= K.CLOSER_AHEAD then
             local d = StepYards(s)
-            if d and d <= near and (s.t ~= "A" or PickupOpen(k, j)) then Consider(k, d) end
+            if d and d <= near then Consider(k, d) end
         end
     end
     -- behind your place: only quests you've got (not pick-ups you walked past)
@@ -1161,7 +1187,7 @@ local function NearbyStep(j)
     -- a quest that starts from an item you're carrying: use it now, wherever you are
     for _, k in ipairs(itemSteps) do
         local s = list[k]
-        if s.target and ItemCount(s.target.id) > 0 and not GameDone(s) then Consider(k, 0) end
+        if s.target and ItemCount(s.target.id) > 0 and not GameDone(s) then Consider(k, 0, true) end
     end
     local det = ns.GuideDetours and ns.GuideDetours()
     for _, d in ipairs(det and det.nearby or {}) do
@@ -1175,7 +1201,7 @@ local function NearbyStep(j)
         for k = j + 1, math.min(#list, j + K.CLOSER_AHEAD) do
             local s = list[k]
             if s.section ~= sec then break end
-            if QUEST_STEP[s.t] and Doable(s) and (s.t ~= "A" or PickupOpen(k, j)) then
+            if QUEST_STEP[s.t] and Doable(s) then
                 local d = StepYards(s)
                 if d and d < here - K.CLOSER_SAVES and d < here * 0.6 then Consider(k, d) end
             end
