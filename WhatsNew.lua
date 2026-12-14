@@ -10,6 +10,14 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.16.2", items = {
+        { "Another fix for stuck loading screens",
+          "Leaving a dungeon, or hearthing out, could still leave you stuck on the loading screen. The run window's boss faces are flat pictures now instead of live 3D models, the likely cause. A few bosses may show a skull until you've seen them.",
+          settings = "dungeons" },
+        { "The right face for each boss",
+          "Some bosses in the run window had been remembered with another boss's face.",
+          settings = "dungeons" },
+    } },
     { version = "0.16.1", items = {
         { "No more stuck loading screens",
           "Leaving a dungeon with the run window open could hang the loading screen for good. The window's boss faces now let go before the loading screen and come back after it.",
