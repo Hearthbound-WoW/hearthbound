@@ -449,7 +449,7 @@ local function BuildSettingsPage(page)
     col:Check("Ask to switch when I arrive in a new zone", "guideZonePrompt",
         "Arriving in a zone the guide isn't on, a prompt offers to switch to it - where you left off there, or its part at your level. Nothing moves unless you press Switch. Stay: it won't ask about that zone again until you leave and come back.")
     col:Check("Send me to nearby quests", "guideAdaptive",
-        "When a quest in your log can be got on with close by - mobs or items it needs, or its hand-in - the guide shows it as Nearby and the arrow points there until it's done.")
+        "When a quest in your log can be got on with close by - mobs or items it needs, or its hand-in - the guide shows it as Nearby and the arrow points there until it's done. Quests the route has much further on wait their turn, and pick-ups come first.")
     col:Slider("How near is nearby (yards)", "guideAdaptYards", "How close a quest objective or hand-in has to be to send you there.", 100, 800, 25, "%d")
     col:Check("Quest item button", "guideItemButton",
         "A button for the item the current step needs you to use (a totem, a taming rod, an item that starts a quest...). Click it to use the item; drag to move it.")
@@ -457,7 +457,7 @@ local function BuildSettingsPage(page)
         "Passes by quests marked optional: ones that are a long walk for the XP they give (worked out from the route and each quest's XP). Quests you've already picked up are never skipped.")
     col:Check("Learn from my play", "guideLearn",
         "Writes down which quests NPCs offer you, the XP and levels of the quests you do and how long each level takes - so the route can be ordered by Forever's real quest chains. Kept only on this computer; /hb learn shows it.")
-    col:Slider("Route steps close by (yards)", "guideNearYards", "A pick-up, quest or hand-in from the route this close to you becomes the step to do, so quests near each other get done together.", 30, 300, 10, "%d")
+    col:Slider("Route steps close by (yards)", "guideNearYards", "A finished quest's hand-in, or one of the route's next few steps, this close to you becomes the step to do, so quests near each other get done together.", 30, 300, 10, "%d")
     col:Check("Show my class quests", "guideClassQuests",
         "Your class's quests - including Forever's new ones, like the Undead paladin's - as a Class quest line: the ones in your log, then the ones you can pick up. Click it to follow it.")
     col:Header("Party")

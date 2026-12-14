@@ -524,7 +524,7 @@ try:
 except Exception as e:
     check("the More menu opens", False, str(e)[:200])
 
-# 35. a much closer step goes first (CLOSER): you're near the Vile Familiars, your place is the Foreman
+# 35. a much closer step goes first (CLOSER) - but never over pick-ups the route has before it
 L, W, ns = fresh(level=4)
 lst = ns._dbg.list()
 k = step_index(L, "A", 5441)  # Lazy Peons, at Foreman Thazz'ril
@@ -533,10 +533,66 @@ W.log[792] = "open"
 W.pos = L.table(44.24, 59.26)  # 240 yards from the familiars, 565 from the Foreman
 W.tick()
 c = cur(ns)
-check("closer by far: Vile Familiars first", c and c[1] == 792 and c[0] == "C", c)
-W.pos = L.table(44.6, 67.5)  # back by the Foreman
+check("Vile Familiars closer, but Lazy Peons to pick up first: the guide stays on the pick-up", c and c[1] == 5441 and c[0] == "A", c)
+W.pos = L.table(44.24, 57.5)
+accept(L, W, 5441)
+c = cur(ns)
+check("both taken: the closer one first, Vile Familiars", c and c[1] == 792 and c[0] == "C", c)
+W.pos = L.table(45.65, 65.7)  # among the peons
 W.tick()
-check("back at the Foreman: Lazy Peons again", cur(ns)[1] == 5441, cur(ns))
+check("among the peons: Lazy Peons", cur(ns)[1] == 5441, cur(ns))
+
+
+def waiting_at_galgar(x, y):
+    """your place is Galgar's pick-up in the Valley of Trials; you're standing somewhere else"""
+    L, W, ns = fresh(level=8)
+    ns._dbg.state().pos = ns._dbg.list()[step_index(L, "A", 4402)].i
+    W.pos = L.table(x, y)
+    W.tick()
+    return L, W, ns
+
+
+# 35b. taking a quest never sends the guide leaping ahead
+L, W, ns = waiting_at_galgar(64.64, 84.97)  # right by the tigers of Practical Prey, 39 steps on
+accept(L, W, 817)
+c = cur(ns)
+check("took a quest from far ahead, standing by what it needs: the guide stays put", c and c[1] == 4402, c)
+W.detours = L.eval("{ nearby = { { kind = 'progress', quest = 817, yards = 5 } }, class = {} }")
+W.tick()
+check("...also when its mobs are found close by", cur(ns)[1] == 4402, cur(ns))
+L, W, ns = waiting_at_galgar(55.95, 74.72)  # at Master Gadrin, with pick-ups the route has for later
+check("pick-ups from far ahead right beside you: the guide stays put", cur(ns)[1] == 4402, cur(ns))
+accept(L, W, 808)
+check("...and after taking one", cur(ns)[1] == 4402, cur(ns))
+L.execute("""HARNESS_G.C_QuestLog.GetQuestObjectives = function(q)
+    if q == 805 then return {} end
+    return { { finished = W.log[q] == "complete" } }
+end""")
+W.log[805] = "complete"  # "go and talk to Gadrin": ready as soon as it's taken
+W.fire("QUEST_ACCEPTED", 1, 805)
+W.tick()
+check("a quest that's only 'go and talk to', ready at once: no leap ahead either", cur(ns)[1] == 4402, cur(ns))
+W.log[818] = "complete"  # A Solvent Spirit, really finished: its hand-in is beside you
+W.tick()
+c = cur(ns)
+check("a finished quest is still handed in on the spot, however far ahead", c and c[0] == "T" and c[1] == 818, c)
+
+# 35c. the next quest taken early doesn't skip setting your hearth where you stand
+for near in (True, False):
+    L, W, ns = fresh(level=8)
+    lst = ns._dbg.list()
+    k = step_index(L, "T", 2161)  # A Peon's Burden, then: set your hearth to Razor Hill
+    ns._dbg.state().pos = lst[k].i
+    W.completed[823] = True       # the step after the hearth is done already
+    W.pos = L.table(51.5, 41.6) if near else L.table(57.4, 56.4)
+    W.log[2161] = "complete"
+    W.tick()
+    turnin(W, 2161)
+    c = cur(ns)
+    if near:
+        check("at the inn: set your hearth, though the step after it is done", c and c[0] == "SH", c)
+    else:
+        check("...but gone from there, the guide moves on", c and c[0] != "SH", c)
 
 # 36. learned unlocks, live: a quest the guide has seen only after a hand-in
 L, W, ns = fresh(level=4)
