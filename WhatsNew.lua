@@ -10,6 +10,14 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.16.3", items = {
+        { "The game's own boss portraits",
+          "The dungeon run window shows each boss's portrait as the game draws it, and 12 more bosses have one from the start. Some bosses in the new dungeons show a skull until you've seen them.",
+          settings = "dungeons" },
+        { "Boss kills at level 60",
+          "A boss is crossed off when you or your party see it dead, so one that gives no XP and has no boss event counts too.",
+          settings = "dungeons" },
+    } },
     { version = "0.16.2", items = {
         { "Another fix for stuck loading screens",
           "Leaving a dungeon, or hearthing out, could still leave you stuck on the loading screen. The run window's boss faces are flat pictures now instead of live 3D models, the likely cause. A few bosses may show a skull until you've seen them.",
