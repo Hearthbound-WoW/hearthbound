@@ -13,14 +13,15 @@ local ADDON_NAME, ns = ...
 -- put then (their crosses still update), and anything new is laid out once it's over.
 --
 -- Bosses: the dungeon journal's list (in kill order); killed from the game's boss
--- events, or the XP for killing one (matched by name). XP: the kill XP the XP
+-- events, the XP for killing one, or seeing it dead (matched by name: at the top level there's
+-- no XP for a kill, and not every boss has an event). XP: the kill XP the XP
 -- tracker counts (ns.AddXPSource). Gold: your money now, against when the run began.
 -- A reset starts a new run: the game's "has been reset" message, or a boss you'd killed
 -- seen alive again (your target, the mouse, a nameplate).
 --
 --   ns.DungeonRunState()   the run as it stands (also for the tests)
--- Faces: flat pictures only - the ones Hearthbound ships, else the game's own portrait of the
--- boss, else (until you've seen it) a skull. Never 3D models: with live ones in this window,
+-- Faces: flat pictures only - the game's own portrait of the boss, else the picture Hearthbound
+-- ships, else (until you've seen it) a skull. Never 3D models: with live ones in this window,
 -- this client's picture could stay on the loading screen for good when you left the dungeon.
 --
 -- "End run & post to party" stops the clock (and the XP and gold) where they are and posts
@@ -35,6 +36,7 @@ local Safe = ns.Safe
 local SIZE, GAP, PER_ROW, PAD = 38, 6, 5, 12
 local WIDTH = PAD * 2 + PER_ROW * SIZE + (PER_ROW - 1) * GAP
 local CARRY_ON = 30 * 60 -- back in the same dungeon within this long: the same run
+local GOT_UP = 5 * 60 -- a boss seen dead, then alive within this long: it got up, the dungeon wasn't reset
 local MEDIA = "Interface\\AddOns\\Hearthbound\\Media\\"
 local CROSS = "Interface\\RaidFrame\\ReadyCheck-NotReady"
 local SKULL = "Interface\\Icons\\INV_Misc_Bone_ElfSkull_01"
@@ -141,8 +143,9 @@ local function RareSpawn(e)
     return e.rareSpawn
 end
 
--- a boss or rare down: crossed off (a boss the list didn't have joins it)
-local function Killed(name, isBoss)
+-- a boss or rare down: crossed off (a boss the list didn't have joins it). bySight: only its
+-- body was seen, and some get up again (SeenAlive)
+local function Killed(name, isBoss, bySight)
     local run = Run()
     if not (run and run.enteredAt) or run.ended or type(name) ~= "string" or ns.IsSecret(name) then return end
     WingOf(run, name)
@@ -154,7 +157,11 @@ local function Killed(name, isBoss)
     for _, r in ipairs(run.rares) do
         if Same(r.name, name) then b = b or r end
     end
-    if b and not b.killedAt then b.killedAt = Elapsed(run) end
+    if b and not b.killedAt then
+        b.killedAt, b.bySight = Elapsed(run), bySight
+    elseif b and not bySight then
+        b.bySight = nil
+    end
     if ns.RefreshDungeonRun then ns.RefreshDungeonRun() end
 end
 
@@ -287,6 +294,26 @@ local function EndRun()
 end
 ns.EndDungeonRun = EndRun
 
+-- one of the run's bosses or rares, seen dead: crossed off
+local function SeenDead(unit)
+    local run = Run()
+    if not (run and run.enteredAt) or run.ended or Safe(UnitIsDead, unit) ~= true then return end
+    local name = Safe(UnitName, unit)
+    if type(name) ~= "string" or Safe(UnitIsPlayer, unit) == true then return end
+    local e = Boss(run, name)
+    for _, r in ipairs(run.rares) do if not e and Same(r.name, name) then e = r end end
+    if e and not e.killedAt then Killed(name, false, true) end
+end
+
+-- what the game doesn't tell of as it happens: looked at every second while you're inside
+local WATCHED = { "target", "focus", "mouseover", "boss1", "boss2", "boss3", "boss4", "boss5",
+    "party1target", "party2target", "party3target", "party4target" }
+local function WatchUnits()
+    local run = Run()
+    if not (run and run.enteredAt) or run.ended then return end
+    for _, unit in ipairs(WATCHED) do SeenDead(unit) end
+end
+
 -- a boss you'd killed, seen alive: the dungeon's been reset - a new run, from now
 local function SeenAlive(unit)
     local run = Run()
@@ -295,6 +322,12 @@ local function SeenAlive(unit)
     if type(name) ~= "string" or Safe(UnitIsDead, unit) ~= false or Safe(UnitCanAttack, "player", unit) ~= true then return end
     local b = Boss(run, name)
     if not (b and b.killedAt) then return end
+    -- only its body seen, and not long ago: it got up again (Mograine, with Whitemane's help)
+    if b.bySight and Elapsed(run) - b.killedAt < GOT_UP then
+        b.killedAt, b.bySight = nil, nil
+        if ns.RefreshDungeonRun then ns.RefreshDungeonRun() end
+        return
+    end
     NewRun(run.name).enteredAt = time()
     ns.Print("Dungeon run: " .. name .. " is alive again - the dungeon was reset, so this is a new run.")
     if ns.RefreshDungeonRun then ns.RefreshDungeonRun() end
@@ -394,9 +427,9 @@ local function GamePortrait(icon, display)
     return pcall(draw, icon, display) and icon:GetTexture() ~= nil
 end
 
--- its face, drawn once for each creature: the picture Hearthbound ships (Media\Bosses), the
--- game's portrait of the look it's known by (BossLooks.lua, the Adventure Guide's, or one an
--- earlier version learnt), the guide's picture, or a skull - till you see it (Seen)
+-- its face, drawn once for each creature: the game's portrait of the look it's known by
+-- (BossLooks.lua, the Adventure Guide's, or one an earlier version learnt), the picture
+-- Hearthbound ships (Media\Bosses), the guide's picture, or a skull - till you see it (Seen)
 local function SetFace(p, e)
     if p.faceOf == e.name then return end
     p.faceOf = e.name
@@ -408,13 +441,13 @@ local function SetFace(p, e)
     local shipped, learnt = ns.BOSS_LOOKS and ns.BOSS_LOOKS[name], ns.db.bossLooks and ns.db.bossLooks[name]
     local display = shipped or (art and art.display) or learnt
     p.display = display
-    if display and ns.BOSS_PICTURES and ns.BOSS_PICTURES[display] then
-        p.face, p.source = "picture", "Hearthbound's pictures"
-        p.icon:SetTexture(MEDIA .. "Bosses\\" .. display)
-        p.icon:SetTexCoord(0, 1, 0, 1)
-    elseif GamePortrait(p.icon, display) then
+    if GamePortrait(p.icon, display) then
         p.face = "portrait"
         p.source = shipped and "Hearthbound's list" or display ~= learnt and "the Adventure Guide" or "seen before"
+        p.icon:SetTexCoord(0, 1, 0, 1)
+    elseif display and ns.BOSS_PICTURES and ns.BOSS_PICTURES[display] then
+        p.face, p.source = "picture", "Hearthbound's pictures"
+        p.icon:SetTexture(MEDIA .. "Bosses\\" .. display)
         p.icon:SetTexCoord(0, 1, 0, 1)
     elseif art and art.icon then
         p.face, p.source = "guide", "the Adventure Guide"
@@ -719,11 +752,14 @@ table.insert(ns.inits, function()
     end)
     -- ...or a boss you'd killed turns up alive
     -- (and one in sight: the game has it to hand now, for its face)
-    ns.On("PLAYER_TARGET_CHANGED", function() SeenAlive("target") Try(Seen, "target") end)
-    ns.On("UPDATE_MOUSEOVER_UNIT", function() SeenAlive("mouseover") Try(Seen, "mouseover") end)
-    ns.On("NAME_PLATE_UNIT_ADDED", function(_, unit) SeenAlive(unit) Try(Seen, unit) end)
+    ns.On("PLAYER_TARGET_CHANGED", function() SeenAlive("target") SeenDead("target") Try(Seen, "target") end)
+    ns.On("UPDATE_MOUSEOVER_UNIT", function() SeenAlive("mouseover") SeenDead("mouseover") Try(Seen, "mouseover") end)
+    ns.On("NAME_PLATE_UNIT_ADDED", function(_, unit) SeenAlive(unit) SeenDead(unit) Try(Seen, unit) end)
+    -- (a nameplate goes as its creature dies, and can still be asked about then)
+    ns.On("NAME_PLATE_UNIT_REMOVED", function(_, unit) SeenDead(unit) end)
     ns.On("PLAYER_ENTERING_WORLD", function() C_Timer.After(0.5, SafeWhere) end)
     ns.On("ZONE_CHANGED_NEW_AREA", function() C_Timer.After(0.5, SafeWhere) end)
     C_Timer.NewTicker(2, SpotRares)
+    C_Timer.NewTicker(1, WatchUnits)
     table.insert(ns.refreshers, SafeWhere)
 end)

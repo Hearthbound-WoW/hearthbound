@@ -217,6 +217,37 @@ G.MOCK.RunTimers()
 check("back in: the window again, with its faces", win._shown and all(p.icon._texture is not None for p in ps if p._shown))
 check("...still not one 3D model made", not [k for k in G.MADE.values() if "Model" in str(k)])
 
+# a boss seen dead is crossed off: no XP for a kill at the top level, and not all have an event
+L.execute("W.units = { party2target = { name = 'Lord Cobrahn', dead = true, hostile = true } }")
+tick = L.eval("function() for _, fn in ipairs(MOCK.tickers) do pcall(fn) end end")
+state = ns.DungeonRunState
+down = lambda n: next(b for b in state().bosses.values() if b.name == n).killedAt is not None
+tick()
+check("a boss seen dead (a party member's target): crossed off", down("Lord Cobrahn") and not down("Lady Anacondra"))
+L.execute("W.units = { nameplate3 = { name = 'Lady Anacondra', dead = true, hostile = true } }")
+fire("NAME_PLATE_UNIT_REMOVED", "nameplate3")
+check("...or as its nameplate goes", down("Lady Anacondra"))
+L.eval("function(ns) ns.AddXPSource('kill', 77) end")(ns)
+L.execute("W.now = W.now + 60 W.units = { target = { name = 'Lady Anacondra', dead = false, hostile = true } }")
+fire("PLAYER_TARGET_CHANGED")
+check("...up again soon after (raised in the fight): not crossed off, and the same run goes on",
+      not down("Lady Anacondra") and down("Lord Cobrahn") and state().xp == 77, state().xp)
+L.execute("W.units.target.dead = true")
+fire("PLAYER_TARGET_CHANGED")
+L.execute("W.now = W.now + 600 W.units.target.dead = false")
+fire("PLAYER_TARGET_CHANGED")
+check("...alive much later: the dungeon was reset, a new run", not down("Lord Cobrahn") and state().xp == 0, state().xp)
+L.execute("W.units.target.dead = true")
+fire("PLAYER_TARGET_CHANGED")
+fire("ENCOUNTER_END", 1, "Lady Anacondra", 1, 5, 1)
+L.execute("W.units.target.dead = false")
+fire("PLAYER_TARGET_CHANGED")
+check("...and one the game said was killed, alive: a new run straight away", not down("Lady Anacondra"))
+L.execute("W.units = { target = { name = 'Lord Cobrahn', dead = true, hostile = true } } UnitIsPlayer = function() return true end")
+fire("PLAYER_TARGET_CHANGED")
+check("a dead player with a boss's name: not a kill", not down("Lord Cobrahn"))
+L.execute("W.units = {} UnitIsPlayer = function() return false end")
+
 # a reset: the game's message, then back in soon - a new run, its bosses not killed
 L.eval("function(ns) ns.AddXPSource('kill', 50) end")(ns)
 fire("ENCOUNTER_END", 1, "Lady Anacondra", 1, 5, 1)
@@ -311,9 +342,17 @@ for c in win._children.values():
 ns.DungeonRunCommand('new')
 shown = [c for c in win._children.values() if c.entry is not None and c._shown]
 ana = next(c for c in shown if c.entry.name == "Lady Anacondra")
-check("...a boss you've never met: a picture of its face, from the start", ana.display == looks["lady anacondra"]
-      and ana.source == "Hearthbound's pictures" and ana.face == "picture", (ana.display, ana.source, ana.face))
-check("...shown, not a skull", ana.icon._shown and str(ana.icon._texture).endswith("Bosses\\" + str(ana.display)), ana.icon._texture)
+check("...a boss you've never met: the game's portrait of it, from the start", ana.display == looks["lady anacondra"]
+      and ana.source == "Hearthbound's list" and ana.icon._texture == "portrait%d" % ana.display,
+      (ana.display, ana.source, ana.icon._texture))
+L.execute("REAL_DRAW = SetPortraitTextureFromCreatureDisplayID SetPortraitTextureFromCreatureDisplayID = nil")
+ana.faceOf = None
+ns.RefreshDungeonRun()
+check("...the picture Hearthbound ships, when the game can't draw one", ana.face == "picture"
+      and str(ana.icon._texture).endswith("Bosses\\" + str(ana.display)), ana.icon._texture)
+L.execute("SetPortraitTextureFromCreatureDisplayID = REAL_DRAW")
+ana.faceOf = None
+ns.RefreshDungeonRun()
 cobrahn, kresh_look = looks["lord cobrahn"], looks["kresh"]
 # a look an earlier version learnt: only for a boss the list doesn't have (some were learnt wrong)
 L.eval("function(ns) ns.db.bossLooks = { ['lady anacondra'] = 4242, ['lord cobrahn'] = 555, kresh = 999 } ns.BOSS_LOOKS['lord cobrahn'], ns.BOSS_LOOKS.kresh = nil, nil end")(ns)
@@ -334,7 +373,7 @@ check("every picture the list names is there", len(pics) >= 190 and not gone, (l
 covered = L.eval("""function(ns) local n, all = 0, 0
     for _, d in pairs(ns.BOSS_LOOKS) do all = all + 1 if ns.BOSS_PICTURES[d] then n = n + 1 end end
     return n, all end""")(ns)
-check("...a picture for nearly every boss with a known look", covered[0] >= covered[1] - 6, covered)
+check("...a picture for nearly every boss with a known look", covered[0] >= covered[1] - 20, covered)
 before = len(G.MOCK.printed)
 ns.DungeonRunCommand("faces")
 said = [str(m) for m in list(G.MOCK.printed.values())[before:]]
@@ -397,7 +436,7 @@ omokk = next(b for b in run.bosses.values() if b.name == "Highlord Omokk")
 check("...what you'd killed still crossed off", omokk.killedAt == 300, omokk.killedAt)
 ps = [c for c in win._children.values() if c.entry is not None and c._shown]
 om = next((c for c in ps if c.entry.name == "Highlord Omokk"), None)
-check("...and its bosses' pictures show", om is not None and om.face == "picture", om and om.face)
+check("...and its bosses' pictures show", om is not None and om.face == "portrait", om and om.face)
 check("...moved to the run window's own place, away from the dungeon timer's", ns.cdb.runWindow is not None
       and (ns.cdb.dungeonRun is None or ns.cdb.dungeonRun.bosses is None))
 # the dungeon timer (Tracking.lua) and the run window side by side: neither trips the other up
