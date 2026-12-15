@@ -10,6 +10,14 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.16.5", items = {
+        { "The levelling panel is off until you want it",
+          "The window with your XP per hour and time to level is now hidden unless you turn it on. If you used it, switch it back on under Levelling panel, or type /hb panel show. It stays on after that.",
+          settings = "panel" },
+        { "The setup asks about the panel",
+          "The first-time setup has a page for the levelling panel: whether to show it, its compact size, and hiding it in combat. /hb setup runs it again.",
+          settings = "panel" },
+    } },
     { version = "0.16.4", items = {
         { "The guide stays put when you take a quest",
           "Accepting a quest could send the guide leaping far ahead to whatever was close by. Now it keeps your place and moves to the next step you still need. Pick-ups come before quests to do, and a finished quest is still handed in when you're near.",
