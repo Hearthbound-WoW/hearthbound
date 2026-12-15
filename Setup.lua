@@ -1,7 +1,7 @@
 local ADDON_NAME, ns = ...
 
 -- Setup: a few pages of choices the first time you log in on a level 1
--- character (the guide, quest automation, vendors, pop-ups). Every choice is
+-- character (the guide, the levelling panel, quest automation, vendors, pop-ups). Every choice is
 -- an ordinary setting, so Settings can change it later, and /hb setup or
 -- the button in Settings brings the whole thing back.
 
@@ -50,8 +50,22 @@ local PAGES = {
         checks = {
             { "Show the levelling guide", "guide", "The step-by-step window. /hb guide shows or hides it." },
             { "Show the guide arrow", "guideArrow", "A movable arrow pointing at the current step. Shift-right-click it to hide." },
-            { "Current step in the panel", "guidePanel", "One line in the levelling panel with the step you're on." },
             { "Skip quests too low for XP", "guideSkipGrey", "Passes quests that are grey for you, e.g. in an area you've come back to. They stay in the route." },
+        },
+    },
+    {
+        title = "Levelling panel", icon = I .. "INV_Misc_PocketWatch_01",
+        text = function()
+            return "Would you like a window that tracks your levelling? It shows your XP bar, XP per hour and time to "
+                .. "level, with your quests, gold and what's coming up below.\n\n"
+                .. "It's off unless you tick it here. You can show or hide it any time in Settings, or with "
+                .. "|cffc79c6e/hb panel show|r and |cffc79c6e/hb panel hide|r."
+        end,
+        checks = {
+            { "Show the levelling panel", "xp", "The window with your XP bar, XP per hour, time to level and more." },
+            { "Compact panel", "compactPanel", "A smaller panel with just the most useful line of each section." },
+            { "Current step in the panel", "guidePanel", "One line in the levelling panel with the guide step you're on." },
+            { "Hide the panel in combat", "combatHide", "Steps aside while you fight (it fades rather than vanishing)." },
         },
     },
     {
@@ -69,12 +83,10 @@ local PAGES = {
     },
     {
         title = "On the road", icon = I .. "INV_Misc_Bag_08",
-        text = function() return "Vendors, repairs and how the panel behaves." end,
+        text = function() return "Vendors, repairs and a few extras." end,
         checks = {
             { "Sell grey junk at vendors", "autoSell", "Sells your grey items whenever you open a vendor." },
             { "Repair at vendors", "autoRepair", "Repairs your gear whenever you talk to a vendor who can." },
-            { "Compact panel", "compactPanel", "A smaller panel with just the most useful line of each section." },
-            { "Hide the panel in combat", "combatHide", "Steps aside while you fight (it fades rather than vanishing)." },
             { "Minimap button", "showMinimap", "Left-click for settings, right-click for quests." },
             { "Welcome back window", "welcomeBack", "On login: time away, rested XP gained and how your last session went." },
         },

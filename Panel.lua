@@ -542,6 +542,7 @@ table.insert(ns.refreshers, Refresh)
 
 table.insert(ns.inits, function()
     Build()
+    if not ns.db.xp then frame:Hide() end -- off until you turn it on
     inCombat = UnitAffectingCombat("player") and true or false
     ns.On("PLAYER_REGEN_DISABLED", function()
         inCombat = true
