@@ -10,6 +10,17 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.17.0", items = {
+        { "A reworked levelling route",
+          "From level 15 up the route has over a hundred more quests, among them Forever's own in Azshara, Booty Bay, Tanaris, Alterac, the Blasted Lands and Mount Hyjal, and every part of it is re-levelled. Your place in the guide carries over.",
+          settings = "guide" },
+        { "Fuller dungeon guides",
+          "Maraudon's guide has the new quests around it, and the level 60 dungeons include Lord Valthalak's amulet chain. The Molten Core attunement is gone for now: the game doesn't offer it yet.",
+          settings = "dungeons" },
+        { "More quests known",
+          "About a hundred more quests, with their givers and where things are, for the map pins and the guide.",
+          settings = "quests" },
+    } },
     { version = "0.16.5", items = {
         { "The levelling panel is off until you want it",
           "The window with your XP per hour and time to level is now hidden unless you turn it on. If you used it, switch it back on under Levelling panel, or type /hb panel show. It stays on after that.",
