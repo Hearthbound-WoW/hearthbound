@@ -1,6 +1,6 @@
 -- Each class's specs and stat weights, class quest chains and talent plans.
 -- Rebuilt by Tests/class_import.py.
--- Adapted from github.com/fitzforge/polestar v0.4.5, GPL-3.0-only.
+-- Adapted from github.com/fitzforge/polestar v0.5.0.3 (stat weights from v0.4.5), GPL-3.0-only.
 -- weights: per spec, one point of the main stat is about 1 (dps = melee weapon DPS, rdps = ranged).
 -- bands: per spec, weights simulated for WoW Forever for levels from-upTo, used in place of
 -- weights at those levels; the stats a band leaves out keep weights' (Class.lua scales them).
@@ -649,7 +649,7 @@ ns.CLASS_DATA = {
     },
     quests = {
       {id="blade-of-cunning", title="Blade of Cunning", min=10, max=12, why="A dagger at 10 from your home town's rogue quests.", faction="Alliance", ends={{q=2242, races={"nightelf"}}, {q=2239, races={"dwarf", "gnome"}}, {q=2206, races={"human", "skyborne"}}}},
-      {id="blade-of-cunning", title="Blade of Cunning", min=10, max=13, why="A dagger at 10 from your home town's rogue quests.", faction="Horde", ends={{q=1978, races={"scourge"}}, {q=1858, races={"orc", "troll"}}, {q=1859, races={"orc"}}}},
+      {id="blade-of-cunning", title="Blade of Cunning", min=10, max=13, why="A dagger at 10 from your home town's rogue quests.", faction="Horde", races={"orc", "troll", "scourge"}, ends={{q=1978, races={"scourge"}}, {q=1858, races={"orc", "troll"}}, {q=1859, races={"orc"}}}},
       {id="certificate-of-thievery", title="Certificate of Thievery", min=16, max=20, why="Your first lockpicking job at 16: Lucius's lockbox at Alther's Mill, for SI:7.", faction="Alliance", ends={{q=2282}, {q=2260, races={"nightelf"}}, {q=2298, races={"dwarf", "gnome"}}, {q=2300, races={"human", "skyborne"}}}},
       {id="plundering-the-plunderers", title="Plundering the Plunderers", min=16, max=20, why="Ten Thistle Tea, the rogue energy drink, from the Horde lockpicking jobs at 16.", faction="Horde", ends={{q=1999, races={"scourge"}}, {q=2381}, {q=2380, races={"orc", "troll", "skyborne"}}}},
       {id="poisons", title="Poisons", min=20, max=24, why="Forever teaches Poisons through this chain, not the trainer; the Thistle Tea recipe comes with it.", faction="Alliance", spells={2842}, gear=true, ends={{q=2609}}},
@@ -657,6 +657,7 @@ ns.CLASS_DATA = {
       {id="the-horn-of-xelthos", title="The Horn of Xelthos", min=23, max=26, why="The Pyrewood Signet Ring, C's payment for a solo job inside Shadowfang Keep.", ends={{q=78307}}},
       {id="ravenholdt", title="Ravenholdt", min=24, max=36, why="Opens Ravenholdt Manor, the hidden rogue house in the Alterac hills, and Myrokos's jobs against the Syndicate.", ends={{q=96786}}},
       {id="the-eye-of-bhossca", title="The Eye of Bhossca", min=30, max=35, why="The Ruby-Adorned Blade, C's payment for a solo job in the Scarlet Monastery, after The Horn of Xelthos.", ends={{q=78699}}},
+      {id="the-talisman-of-kazdor", title="The Talisman of Kazdor", min=49, max=50, why="Filcher's Cowl and experience from Fahrad's solo Zul'Farrak job (49-50), following C's earlier jobs.", ends={{q=80455}}},
       {id="the-azure-key", title="The Azure Key", min=50, max=52, why="Ravenholdt reputation and experience at 50; Classic's item choice may be gone on Forever.", ends={{q=8236}}},
       {id="dungeon-set-2", title="Darkmantle Armor (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your Shadowcraft Armor: a long chain, most of it dungeon runs for a group.", ends={{q=84207}}},
     },
@@ -1075,7 +1076,7 @@ ns.CLASS_DATA = {
       {id="call-of-air", title="Call of Air and the Tempest's Weapons", min=30, max=40, why="The Air Totem that lets you place air totems, then a weapon of your choice at 40.", faction="Alliance", ends={{q=96016}}},
       {id="call-of-air", title="Call of Air and the Tempest's Weapons", min=30, max=40, why="The Air Totem that lets you place air totems, then a weapon of your choice at 40.", faction="Horde", ends={{q=79442}}},
       {id="spirit-totem", title="Spirit Totem and Da Voodoo", min=50, max=52, why="Experience and gold at 50, ending in the Sunken Temple; the Classic item choice may be gone in Forever.", faction="Horde", ends={{q=8413}}},
-      {id="darkreaver", title="The Darkreaver Menace", min=58, max=60, why="A Scholomance fight at 60 for Horde reputation; the Skyfury Helm may be gone in Forever.", faction="Horde", ends={{q=8258}}},
+      {id="darkreaver", title="The Darkreaver Menace", min=58, max=60, why="A Scholomance fight at 60 for faction reputation and experience; the Skyfury Helm may be gone in Forever.", ends={{q=97169}}},
       {id="dungeon-set-2", title="The Five Thunders (Dungeon Set 2)", min=58, max=60, why="The level 60 upgrade of your The Elements: a long chain, most of it dungeon runs for a group.", ends={{q=84208}}},
     },
     builds = {

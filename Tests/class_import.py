@@ -1,8 +1,10 @@
 # Builds ClassData.lua from the upstream checkout (github.com/fitzforge/polestar, GPL-3.0):
 # each class's specs and stat weights, class quest chains and talent plans.
-#   python Tests/class_import.py <upstream folder> [--write]
-# <upstream folder> holds addon/Polestar/Gear/Weights.lua, guides/forever/class/ and
-# talents/forever/. Everything is read as text: nothing of it is run.
+#   python Tests/class_import.py <upstream folder> [<weights folder>] [--write]
+# <upstream folder> holds guides/forever/class/ and talents/forever/; the stat weights
+# (addon/Polestar/Gear/Weights.lua and SpecData.lua) come from <weights folder>, an older
+# checkout, when given - upstream dropped them after 0.4.5 - else from <upstream folder>.
+# Everything is read as text: nothing of it is run.
 import json
 import os
 import re
@@ -10,10 +12,12 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADDON = os.path.join(HERE, "..")
-SRC = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else None
+args = [a for a in sys.argv[1:] if not a.startswith("--")]
+SRC = args[0] if args else None
+GEAR_SRC = args[1] if len(args) > 1 else SRC
 WRITE = "--write" in sys.argv
 if not SRC:
-    sys.exit("usage: class_import.py <upstream folder> [--write]")
+    sys.exit("usage: class_import.py <upstream folder> [<weights folder>] [--write]")
 CLASSES = ["WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID"]
 RACES = {"orc": "orc", "troll": "troll", "tauren": "tauren", "undead": "scourge", "scourge": "scourge", "skyborne": "skyborne",
          "human": "human", "dwarf": "dwarf", "gnome": "gnome", "nightelf": "nightelf"}
@@ -74,11 +78,11 @@ def table_after(text, marker):
     return read_table(text, text.index("{", text.index(marker)))[0]
 
 
-weights_src = open(os.path.join(SRC, "addon", "Polestar", "Gear", "Weights.lua"), encoding="utf-8").read()
+weights_src = open(os.path.join(GEAR_SRC, "addon", "Polestar", "Gear", "Weights.lua"), encoding="utf-8").read()
 META = table_after(weights_src, "Gear.CLASSES =")
 WEIGHTS = table_after(weights_src, "Gear.WEIGHTS =")
 # each spec's weights by level band, from simulations of WoW Forever (SpecData.lua, where there is one)
-bands_path = os.path.join(SRC, "addon", "Polestar", "Gear", "SpecData.lua")
+bands_path = os.path.join(GEAR_SRC, "addon", "Polestar", "Gear", "SpecData.lua")
 BANDS = table_after(open(bands_path, encoding="utf-8").read(), "Gear.WEIGHT_BANDS =") if os.path.exists(bands_path) else {}
 
 
@@ -264,9 +268,12 @@ for c in CLASSES:
     print(f"  {c:8s} {len(class_quests(c)):3d} chains")
 
 if WRITE:
-    pack = os.path.join(SRC, "guides", "pack.json")
-    version = "v" + json.load(open(pack))["version"] if os.path.exists(pack) else "(version not known)"
-    lines[2] = f"-- Adapted from github.com/fitzforge/polestar {version}, GPL-3.0-only."
+    def version_of(folder):
+        pack = os.path.join(folder, "guides", "pack.json")
+        return "v" + json.load(open(pack))["version"] if os.path.exists(pack) else "(version not known)"
+    version, gear_version = version_of(SRC), version_of(GEAR_SRC)
+    weights = "" if gear_version == version else f" (stat weights from {gear_version})"
+    lines[2] = f"-- Adapted from github.com/fitzforge/polestar {version}{weights}, GPL-3.0-only."
     path = os.path.join(ADDON, "ClassData.lua")
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")

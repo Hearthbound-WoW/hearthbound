@@ -331,14 +331,31 @@ check("just short of it: the top-up applies", k is not None and ns._dbg.whenHold
 W.level, W.xp = int(top + 0.1), int(round(((top + 0.1) % 1) * 1000))
 check("just past it: it doesn't, and passes by itself", k is not None and not ns._dbg.whenHolds(lst[k]) and ns._dbg.passed(k))
 
-# the way past a group quest: only if you skipped the quest
+# the way past a group quest: only if you skipped the quest (the route has none just now: the
+# guide still reads them)
 L, W, ns, lst = playing(level=42)
-k = next((n for n in range(1, len(lst) + 1) if lst[n].solo), None)
-check("the route has a way past a group quest", k is not None)
-check("you skipped it, short of the level: grind", ns._dbg.whenHolds(lst[k]))
-turnin(W, lst[k].solo)
+fake = L.table_from({"solo": 1173})
+check("you skipped it: the way past applies", ns._dbg.whenHolds(fake))
+accept(W, 1173)
 W.tick()
-check("you did it: no need", not ns._dbg.whenHolds(lst[k]) and ns._dbg.passed(k))
+check("you took it: no need", not ns._dbg.whenHolds(fake))
+turnin(W, 1173)
+W.tick()
+check("you did it: no need", not ns._dbg.whenHolds(fake))
+# a step for while you still carry a group quest (Final Death: abandon it if you're under 58)
+L, W, ns, lst = playing(level=57)
+k = find(lst, t="N", text="Abandon Final Death")
+check("the route says when to give up a group quest", k is not None)
+if k:
+    q = lst[k].onQuest[1]
+    check("...not before you have it", not ns._dbg.whenHolds(lst[k]))
+    accept(W, q)
+    W.tick()
+    check("...while you carry it: it applies", ns._dbg.whenHolds(lst[k]))
+    W.log[q] = "complete"
+    W.fire("QUEST_LOG_UPDATE")
+    W.tick()
+    check("...done after all: it doesn't", not ns._dbg.whenHolds(lst[k]))
 
 # hearth if it's bound there, walk if it isn't (the route leaves hearthing to the
 # hearth hint now, but a step can still ask)
@@ -574,7 +591,8 @@ HARNESS_G.C_Reputation = {}
 HARNESS_G.GetFactionInfoByID = function(id) return "Faction " .. id, "", (W.rep or {})[id] end
 HARNESS_G.GetSkillLineInfo = function(i) local s = W.skills[i] return s[1], false, false, s[2] end
 """)
-k = next((n for n in range(1, len(lst) + 1) if lst[n].rep), None)
+# (one that asks only for the standing: some also want an earlier quest handed in)
+k = next((n for n in range(1, len(lst) + 1) if lst[n].rep and not (lst[n].turnedIn or lst[n].onQuest or lst[n].available)), None)
 check("the route has steps for a reputation standing", k is not None)
 if k:
     fac, need = lst[k].rep[1], lst[k].rep[2]
@@ -845,9 +863,10 @@ def walk(race, rid, cls="WARRIOR", cid=1, limit=12000):
             did["other"] += 1
         W.time = W.time + 1
         W.tick()
-        # the guide's place at the end of the route: done
+        # the guide's place at the end of the route: done (the last step can be a hand-in
+        # for only those carrying its quest; handed in, it's passed)
         s2, j2, _ = ns.GuideCurrent()
-        if j2 == total and (s2.t not in ("A", "C", "T")):
+        if j2 == total and (s2.t not in ("A", "C", "T") or ns._dbg.passed(j2)):
             break
     return True, f"{time.time() - t0:.1f}s", did, seen_sections, n, handed
 
