@@ -341,6 +341,8 @@ def when_fields(lines, guide_id):
         elif word == "group":
             out["group"] = True
         elif word == "!group":
+            # upstream: you chose to skip that group quest. Here: you've neither done nor got it -
+            # except on a step for while you carry it (onquest, below), where that can't hold
             out["solo"] = int(arg)
         elif word == "onquest":
             out["onQuest"] = [int(q) for q in "".join(t[1] for t in toks[1:]).split(",") if q]
@@ -392,6 +394,8 @@ def when_fields(lines, guide_id):
             pass  # the way for those not running it: everyone here
         else:
             warnings.append(f"{guide_id}: unknown condition: when {line}")
+    if out.get("solo") in out.get("onQuest", []):
+        del out["solo"]  # (Final Death, still not done: abandon it)
     return out
 
 

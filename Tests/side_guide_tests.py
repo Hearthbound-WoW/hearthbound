@@ -233,7 +233,8 @@ dd = open(ADDON + "DungeonData.lua", encoding="utf-8").read()
 horde_dungeons = [k for k, line in re.findall(r'key = "([^"]+)"(.*)', dd) if 'faction = "A"' not in line]
 missing = [k for k in horde_dungeons if "dungeon:" + k not in keys and k not in ("lbrs", "ubrs", "shapers", "kroldok")]
 check("every Horde dungeon has a guide", not missing, missing)
-for k in ("attune:mc", "attune:onyxia", "attune:bwl", "attune:ubrs", "attune:scholo", "attune:brd"):
+# (no Molten Core: Forever doesn't offer Attunement to the Core yet, so the database leaves it out)
+for k in ("attune:onyxia", "attune:bwl", "attune:ubrs", "attune:scholo", "attune:brd"):
     check("attunement: " + k, k in keys)
 bad = []
 for k in keys:
