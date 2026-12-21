@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.17.1", items = {
+        { "Completed quests in your quest log",
+          "The quest log beside the map has a Completed section after your quests: the ones that are done and ready to hand in, with who takes each. Click one to open it, right-click to mark where it's handed in.",
+          settings = "quests" },
+    } },
     { version = "0.17.0", items = {
         { "A reworked levelling route",
           "From level 15 up the route has over a hundred more quests, among them Forever's own in Azshara, Booty Bay, Tanaris, Alterac, the Blasted Lands and Mount Hyjal, and every part of it is re-levelled. Your place in the guide carries over.",
