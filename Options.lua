@@ -495,6 +495,8 @@ local function BuildSettingsPage(page)
     col:Header("Finding your way")
     col:Check("Quest pins on maps", "questPins",
         "! on the world map and minimap for quests you can pick up, ? for quests ready to hand in. Click a pin to mark it.")
+    col:Check("Completed section in the quest log", "questLogDone",
+        "At the end of the game's quest log, the quests in your log that are done and ready to hand in, with who takes them.")
     col:Check("Quest targets window", "showTargets",
         "A small window of the mobs your quests still need, nearest first. Left-click one to target it, right-click to mark it on the map. Drag it to move it.")
     col:Slider("Quest targets within (yards)", "targetsYards", "The quest targets window only lists mobs this close to you, or that you can see.", 100, 1000, 25, "%d")

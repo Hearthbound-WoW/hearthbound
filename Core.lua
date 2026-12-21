@@ -18,6 +18,7 @@ ns.defaults = {
     mobQuestTips = true,
     questLinkLabels = true,
     questPins = true,
+    questLogDone = true, -- a Completed section in the game's quest log: quests ready to hand in
     showTargets = true,
     targetSkull = true,
     targetsYards = 350, -- the quest targets window only lists mobs this close (or in sight)
