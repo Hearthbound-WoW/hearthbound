@@ -39,6 +39,7 @@ AutoQuest.lua
 SecretsData.lua
 Secrets.lua
 QuestTab.lua
+QuestLogReady.lua
 Stats.lua
 Milestones.lua
 Welcome.lua

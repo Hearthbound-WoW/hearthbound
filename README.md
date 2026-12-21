@@ -80,6 +80,8 @@ tools into one window, and keeps a record of each character's journey to 60.
 - An optional "don't leave yet" alert when you walk away from quests you could finish (off by default)
 - Completed quest history and a Secrets view of hidden quests, toys, pets and
   collections
+- A Completed section at the end of the game's quest log: the quests in your log
+  ready to hand in, with who takes them
 
 **Dungeons**
 - Dungeon journal with every quest for your character: who gives it, where (with
