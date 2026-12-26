@@ -475,8 +475,14 @@ def convert(guide, place, out):
             step_fields["optional"] = True  # done on the way: it never stops the route
         PLACE_ID[0] += 1
         objective_steps = {}  # (quest, objective) -> its C step, merged within one upstream step
+        # a loop: points to walk round while you work its goals ("collect 279991 quest 86784.1"
+        # while you circle Brill). The goals are the steps; their points aren't steps of their own
+        looped = any(it["verb"] == "loop" for it in st["items"]) and any(
+            it["verb"] in ("kill", "collect", "interact", "use", "talk", "complete") for it in st["items"])
         for it in st["items"]:
             verb, args, note = it["verb"], it["args"], it["note"]
+            if looped and verb == "goto":
+                continue
             # die: a deathskip, for those who opt in upstream (never on Hardcore): the next
             # step's arrow gets you there on foot. label, loop: only the upstream engine uses them
             # background: an along step's goals worked over the whole stay (optional here already)
