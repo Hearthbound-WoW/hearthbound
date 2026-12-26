@@ -10,6 +10,17 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.17.2", items = {
+        { "Completed quests by continent",
+          "The quest log's Completed section groups its quests by the continent they're handed in on: yours first, then the others.",
+          settings = "quests" },
+        { "No more repeated \"Go to\" steps",
+          "Steps where you gather or kill around an area showed the same \"Go to\" place several times over. Now the guide shows the one task, with the area's path as a tip. Your place in the guide carries over.",
+          settings = "guide" },
+        { "Route fixes from 40 to 60",
+          "The Riverglades' Twilight camp quests point at the right map, Bloodscalp Ears is done alongside Zimmix's key in Stranglethorn, and Mount Hyjal has better herb spots and the way into Deadwood Den.",
+          settings = "guide" },
+    } },
     { version = "0.17.1", items = {
         { "Completed quests in your quest log",
           "The quest log beside the map has a Completed section after your quests: the ones that are done and ready to hand in, with who takes each. Click one to open it, right-click to mark where it's handed in.",

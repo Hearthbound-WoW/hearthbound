@@ -1,6 +1,6 @@
 -- Each class's specs and stat weights, class quest chains and talent plans.
 -- Rebuilt by Tests/class_import.py.
--- Adapted from github.com/fitzforge/polestar v0.5.0.3 (stat weights from v0.4.5), GPL-3.0-only.
+-- Adapted from github.com/fitzforge/polestar v0.5.1 (stat weights from v0.4.5), GPL-3.0-only.
 -- weights: per spec, one point of the main stat is about 1 (dps = melee weapon DPS, rdps = ranged).
 -- bands: per spec, weights simulated for WoW Forever for levels from-upTo, used in place of
 -- weights at those levels; the stats a band leaves out keep weights' (Class.lua scales them).
