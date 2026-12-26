@@ -2,7 +2,7 @@ local ADDON_NAME, ns = ...
 
 -- Completed quests in the game's own quest log, the list beside the world map: after
 -- your quests, a "Completed" header with each quest in your log that's done and ready
--- to hand in, and who takes it. Click one to open it in the log, right-click to mark
+-- to hand in, and who takes it, under the continent it's handed in on (yours first). Click one to open it in the log, right-click to mark
 -- where it's handed in. The log's search box narrows it as it does the rest.
 --
 -- The game builds the list (QuestLogQuests_Update) and lays out whatever is in it by
@@ -14,8 +14,11 @@ local Safe = ns.Safe
 
 local BASE = 100000 -- a layoutIndex past any the game gives its own rows
 
+local OTHER = "Elsewhere" -- handed in somewhere Hearthbound doesn't know
+local CONTINENT = Enum and Enum.UIMapType and type(Enum.UIMapType.Continent) == "number" and Enum.UIMapType.Continent or 2
+
 local headerFrame
-local rowPool = {}
+local rowPool, labelPool = {}, {}
 local shown = {} -- the frames in the list now, in order
 local hooked
 
@@ -66,6 +69,49 @@ end
 local function MapName(mapID)
     local info = mapID and C_Map and C_Map.GetMapInfo and Safe(C_Map.GetMapInfo, mapID)
     return info and info.name or nil
+end
+
+-- the continent a map is on (Kalimdor, Eastern Kingdoms...), as the game's maps say
+local continentOf = {}
+local function Continent(mapID)
+    if not mapID then return nil end
+    if continentOf[mapID] ~= nil then return continentOf[mapID] or nil end
+    local name, id = false, mapID
+    for _ = 1, 8 do
+        local info = C_Map and C_Map.GetMapInfo and Safe(C_Map.GetMapInfo, id)
+        if type(info) ~= "table" then break end
+        if info.mapType == CONTINENT then
+            name = info.name or false
+            break
+        end
+        id = info.parentMapID
+        if not id or id == 0 then break end
+    end
+    continentOf[mapID] = name
+    return name or nil
+end
+
+-- the quests by continent, each in the log's order; the one you're on first, then A to Z
+local function ByContinent(quests)
+    local groups, byName = {}, {}
+    for _, q in ipairs(quests) do
+        local name = Continent(q.where and q.where.mapID) or OTHER
+        local g = byName[name]
+        if not g then
+            g = { name = name, quests = {} }
+            byName[name] = g
+            groups[#groups + 1] = g
+        end
+        g.quests[#g.quests + 1] = q
+    end
+    local here = C_Map and C_Map.GetBestMapForUnit and Continent(Safe(C_Map.GetBestMapForUnit, "player"))
+    local function Rank(g) return g.name == here and 0 or g.name == OTHER and 2 or 1 end
+    table.sort(groups, function(a, b)
+        local ra, rb = Rank(a), Rank(b)
+        if ra ~= rb then return ra < rb end
+        return a.name < b.name
+    end)
+    return groups
 end
 
 ---------------------------------------------------------------------------
@@ -171,6 +217,20 @@ local function Row(parent, n)
     return f
 end
 
+-- a continent's name over its quests
+local function Label(parent, n)
+    local f = labelPool[n]
+    if f then return f end
+    f = CreateFrame("Frame", nil, parent)
+    f:SetSize(280, 16)
+    f.leftPadding = 16
+    f.label = f:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+    f.label:SetPoint("LEFT", 2, 0)
+    f.label:SetTextColor(0.62, 0.62, 0.62)
+    labelPool[n] = f
+    return f
+end
+
 ---------------------------------------------------------------------------
 -- Into the list
 ---------------------------------------------------------------------------
@@ -202,14 +262,22 @@ local function Build()
     SetHeader(header, format("Completed (%d)", #quests), closed)
     Put(header, 8)
     if closed then return true end
-    for n, q in ipairs(quests) do
-        local row = Row(contents, n)
-        row.q, row.where = q, HandIn(q)
-        local level = q.level and q.level > 0 and format("[%d] ", q.level) or ""
-        local giver = row.where and row.where.giver and format("  |cff9d9d9d%s|r", row.where.giver) or ""
-        row.text:SetText(level .. q.title .. giver)
-        row.text:SetTextColor(0.75, 0.61, 0)
-        Put(row, n == 1 and 2 or 0)
+    for _, q in ipairs(quests) do q.where = HandIn(q) end
+    local n = 0
+    for c, g in ipairs(ByContinent(quests)) do
+        local label = Label(contents, c)
+        label.label:SetText(g.name)
+        Put(label, c == 1 and 2 or 4)
+        for _, q in ipairs(g.quests) do
+            n = n + 1
+            local row = Row(contents, n)
+            row.q, row.where = q, q.where
+            local level = q.level and q.level > 0 and format("[%d] ", q.level) or ""
+            local giver = q.where and q.where.giver and format("  |cff9d9d9d%s|r", q.where.giver) or ""
+            row.text:SetText(level .. q.title .. giver)
+            row.text:SetTextColor(0.75, 0.61, 0)
+            Put(row)
+        end
     end
     return true
 end

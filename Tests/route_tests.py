@@ -772,6 +772,11 @@ check("nothing missing: no such option", not any("missing first" in x for x in l
 data = open(ADDON + "GuideData.lua", encoding="utf-8").read()
 check("every quest has its real name", 'name="Quest ' not in data)
 check("no deathskips: they're opt-in upstream, and never on Hardcore", "Deathskip" not in data)
+# a loop's points (walk round Brill while you pick up Dry Branches) aren't steps of their own:
+# the collect is the step, with the loop's tip
+check("a loop's points aren't steps of their own", 't="G", text="Dry Branches"' not in data)
+check("...its goal is the step, with the loop's tip",
+      re.search(r't="C", q=86784, obj=1, [^\n]*tip="The Dry Branches lie on the ground', data) is not None)
 check("the route says which upstream it's adapted from, and its licence", re.search(r"polestar v[\d.]+ \(guides/forever\), GPL-3\.0-only", data) is not None)
 # Mulgore is one of the maps Forever redrew: typed in Era's frame, converted to Forever's
 check("a typed Mulgore point lands where it is on Forever's map", 'text="Into Mulgore", z=215, x=42.32, y=31.27' in data)

@@ -81,7 +81,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Completed quest history and a Secrets view of hidden quests, toys, pets and
   collections
 - A Completed section at the end of the game's quest log: the quests in your log
-  ready to hand in, with who takes them
+  ready to hand in, with who takes them, by continent
 
 **Dungeons**
 - Dungeon journal with every quest for your character: who gives it, where (with
@@ -203,4 +203,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.17.1
+0.17.2
