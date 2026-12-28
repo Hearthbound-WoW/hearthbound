@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.17.3", items = {
+        { "Less memory on long sessions",
+          "The addon's memory no longer climbs so far between the game's clean-ups: the guide, the quest targets and the achievements make much less garbage as you play.",
+          settings = "guide" },
+    } },
     { version = "0.17.2", items = {
         { "Completed quests by continent",
           "The quest log's Completed section groups its quests by the continent they're handed in on: yours first, then the others.",
