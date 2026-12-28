@@ -10,6 +10,17 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.18.0", items = {
+        { "The Alliance has a levelling guide",
+          "A step-by-step route from 1 to 60 for every Alliance race, from your starting zone to Silithus. Each character gets their own faction's guide by itself: there's nothing to choose.",
+          settings = "guide" },
+        { "Alliance dungeon guides",
+          "The Deadmines, the Stockade, Gnomeregan and the other dungeons have their Alliance quests, and the attunements use the Alliance's own chains.",
+          settings = "dungeons" },
+        { "Less memory again",
+          "Quests the guide keeps reading stay kept through the game's memory clean-ups, instead of being read in again after each one.",
+          settings = "guide" },
+    } },
     { version = "0.17.3", items = {
         { "Less memory on long sessions",
           "The addon's memory no longer climbs so far between the game's clean-ups: the guide, the quest targets and the achievements make much less garbage as you play.",
