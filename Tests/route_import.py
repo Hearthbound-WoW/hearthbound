@@ -1,6 +1,7 @@
-# Turns the upstream Horde levelling guides (github.com/fitzforge/polestar,
-# guides/forever, GPL-3.0) into Hearthbound's route: GuideData.lua.
-#   python Tests/route_import.py <path to the upstream guides/forever> [--write]
+# Turns the upstream levelling guides (github.com/fitzforge/polestar,
+# guides/forever, GPL-3.0) into Hearthbound's routes: GuideData.lua for the
+# Horde, GuideDataAlliance.lua for the Alliance (--alliance).
+#   python Tests/route_import.py <path to the upstream guides/forever> [--alliance] [--write]
 # Whatever QuestieDB doesn't know comes from the upstream's open database, when
 # its forever-db/data sits beside guides/ as in the upstream repository (GPL-3.0).
 # The .guide files are read as data only. Quest IDs are QuestieDB's, and the
@@ -17,8 +18,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ADDON = os.path.join(HERE, "..")
 SRC = sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else None
 WRITE = "--write" in sys.argv
+OUT = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else None  # (instead of the addon's file)
+FACTION = "alliance" if "--alliance" in sys.argv else "horde"
+OTHER = "horde" if FACTION == "alliance" else "alliance"
 if not SRC:
-    sys.exit("usage: route_import.py <upstream guides/forever folder> [--write]")
+    sys.exit("usage: route_import.py <upstream guides/forever folder> [--alliance] [--write]")
 DB = json.load(open(os.path.join(HERE, "questiedb.json")))
 Q, N, O, I = DB["Quest"], DB["Npc"], DB["Object"], DB["Item"]
 warnings = []
@@ -39,6 +43,7 @@ ZONE_ID.update({  # the ones the old routes never named
     "Stonetalon Mountains": 406, "Tanaris": 440, "Teldrassil": 141, "The Barrens": 17, "Thousand Needles": 400,
     "Thunder Bluff": 1638, "Un'Goro Crater": 490, "Winterspring": 618, "Zephras Isle": 16593,
     "Riverglades": 16591, "Shen'dralas": 16651, "Mount Hyjal": 616,
+    "Stormwind City": 1519, "Ironforge": 1537, "Darnassus": 1657,
 })
 ZONE_NAME = {v: k for k, v in ZONE_ID.items()}
 # uiMap IDs (for "zone map <id>" / "map <id>") -> AreaTable, from Guide.lua's ZONE_MAPS
@@ -128,7 +133,12 @@ def load_open_db(root):
     Q.update(missing)
 
 
-RACES = {"orc": "orc", "troll": "troll", "tauren": "tauren", "undead": "undead", "scourge": "undead", "skyborne": "skyborne"}
+# every race the guides name -> Guide.lua's name for it; the route keeps its own faction's
+ALL_RACES = {"orc": "orc", "troll": "troll", "tauren": "tauren", "undead": "undead", "scourge": "undead",
+             "human": "human", "dwarf": "dwarf", "gnome": "gnome", "nightelf": "nightelf", "skyborne": "skyborne"}
+FACTION_RACES = {"horde": {"orc", "troll", "tauren", "undead", "skyborne"},
+                 "alliance": {"human", "dwarf", "gnome", "nightelf", "skyborne"}}
+RACES = {k: v for k, v in ALL_RACES.items() if v in FACTION_RACES[FACTION]}
 CLASSES = {c.lower(): c for c in ("Warrior", "Paladin", "Hunter", "Rogue", "Priest", "Shaman", "Mage", "Warlock", "Druid")}
 
 # ------------------------------------------------------------------ parsing a .guide
@@ -217,6 +227,8 @@ def spawns(kind, id_):
     rec = {"npc": N, "object": O}[kind].get(str(id_)) or {}
     out = {}
     all_spawns = rec.get("spawns")
+    if isinstance(all_spawns, list):  # only in zone 1 (Dun Morogh): exported as an array
+        all_spawns = {str(i + 1): v for i, v in enumerate(all_spawns) if v}
     for z, pts in (all_spawns if isinstance(all_spawns, dict) else {}).items():
         good = [p for p in pts if isinstance(p, list) and len(p) >= 2 and p[0] is not None and p[0] >= 0]
         if good:
@@ -284,8 +296,8 @@ class Place:
 # ------------------------------------------------------------------ goals -> route steps
 
 def conditions(words, base_races):
-    """'only' lists -> (races or None, classes or None, ok-for-Horde)"""
-    races, classes, factions = [], [], []
+    """'only' lists -> (races or None, classes or None, ok-for-this-faction)"""
+    races, classes, factions, others = [], [], [], 0
     for w in words:
         for c in w.split(","):
             c = c.strip()
@@ -297,11 +309,13 @@ def conditions(words, base_races):
                 classes.append(("!" if neg else "") + CLASSES[key])
             elif key in RACES:
                 races.append(RACES[key])
+            elif key in ALL_RACES:
+                others += 1  # the other faction's race
             elif key in ("horde", "alliance"):
                 factions.append(key)
             else:
                 warnings.append(f"unknown condition {c}")
-    ok = not factions or "horde" in factions
+    ok = (not factions or FACTION in factions) and not (others and not races)
     if races and base_races:
         races = [r for r in races if r in base_races]
         if not races:
@@ -425,8 +439,9 @@ def step_line(s):
 
 
 def convert(guide, place, out):
-    section = f"{guide.get('title', '?')} ({horde_levels(guide)})"
-    base_races = [RACES[r.strip().lower()] for r in guide.get("race", "").split(",") if r.strip()] or None
+    section = f"{guide.get('title', '?')} ({faction_levels(guide)})"
+    base_races = [RACES[r.strip().lower().replace(" ", "")] for r in guide.get("race", "").split(",")
+                  if r.strip().lower().replace(" ", "") in RACES] or None
     zone_name = guide.get("zone", "")
     place.zone = ZONE_ID.get(zone_name)
     if place.zone is None:
@@ -765,26 +780,36 @@ for root, _, files in os.walk(SRC):
                 guides[g["guide"]] = g
 
 
-def horde_next(g):
-    """a guide's next guide on the Horde route: a shared guide names one per faction"""
+def faction_next(g):
+    """a guide's next guide on this faction's route: a shared guide names one per faction"""
     nexts = [n.strip() for line in g.get("next_all", []) for n in line.split(",") if n.strip()]
-    return next((n for n in nexts if n.startswith("forever/horde/")), None)         or next((n for n in nexts if not n.startswith("forever/alliance/")), None)
+    return next((n for n in nexts if n.startswith(f"forever/{FACTION}/")), None) \
+        or next((n for n in nexts if not n.startswith(f"forever/{OTHER}/")), None)
 
 
-def horde_levels(g):
-    """the guide's level range for the Horde ("levels 46-47 Horde"; a plain one for everyone)"""
+def faction_levels(g):
+    """the guide's level range for this faction ("levels 46-47 Horde"; a plain one for everyone)"""
     lv = g.get("levels_all") or [g.get("levels", "?")]
-    tagged = [l.rsplit(" ", 1)[0] for l in lv if l.endswith(" Horde")]
+    tagged = [l.rsplit(" ", 1)[0] for l in lv if l.endswith(" " + FACTION.capitalize())]
     plain = [l for l in lv if not l.endswith((" Horde", " Alliance"))]
     return (tagged or plain or lv)[0]
-starts = ["forever/horde/skyborne/01-zephras-isle", "forever/horde/orc/01-durotar", "forever/horde/troll/01-durotar",
-          "forever/horde/tauren/01-mulgore", "forever/horde/undead/01-tirisfal-glades"]
+
+
+STARTS = {"horde": ["forever/horde/skyborne/01-zephras-isle", "forever/horde/orc/01-durotar",
+                    "forever/horde/troll/01-durotar", "forever/horde/tauren/01-mulgore",
+                    "forever/horde/undead/01-tirisfal-glades"],
+          "alliance": ["forever/alliance/skyborne/01-zephras-isle", "forever/alliance/human/01-elwynn-forest",
+                       "forever/alliance/dwarf/01-dun-morogh", "forever/alliance/gnome/01-dun-morogh",
+                       "forever/alliance/nightelf/01-teldrassil"]}
+starts = STARTS[FACTION]
+
+
 def follow(gid):
     """a guide and the ones its "next" lines lead to, in order"""
     out = []
     while gid and gid in guides and gid not in out:
         out.append(gid)
-        gid = horde_next(guides[gid])
+        gid = faction_next(guides[gid])
     return out
 
 
@@ -797,7 +822,7 @@ for c in chains:
     order += [g for g in c[:c.index(shared)] if g not in order]
 order += chains[0][chains[0].index(shared):]
 seen = set(order)
-missing = [g for g in guides if g not in seen and g.startswith("forever/horde/")]
+missing = [g for g in guides if g not in seen and g.startswith(f"forever/{FACTION}/")]
 if missing:
     warnings.append(f"guides not in the chain: {missing}")
 
@@ -953,10 +978,10 @@ resolve_jumps(steps)
 if WRITE:
     pack = os.path.join(SRC, "..", "pack.json")
     UPSTREAM = "v" + json.load(open(pack))["version"] if os.path.exists(pack) else "(version not known)"
-    path = os.path.join(ADDON, "GuideData.lua")
+    path = OUT or os.path.join(ADDON, "GuideData.lua" if FACTION == "horde" else "GuideDataAlliance.lua")
     was_signature = carry_over(path)
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write("-- Horde 1-60 levelling route for WoW Forever. Quest IDs are QuestieDB's; NPCs, objects and\n")
+        fh.write(f"-- {FACTION.capitalize()} 1-60 levelling route for WoW Forever. Quest IDs are QuestieDB's; NPCs, objects and\n")
         fh.write("-- coordinates are filled in from QuestieDB. Rebuilt by Tests/route_import.py.\n")
         fh.write(f"-- Route adapted from github.com/fitzforge/polestar {UPSTREAM} (guides/forever), GPL-3.0-only.\n")
         fh.write("-- t: A=accept C=complete T=turn in D=dungeon G=go to N=note SH=set hearth H=hearth\n")
@@ -979,10 +1004,13 @@ if WRITE:
         fh.write("-- direct = true: a hand-in straight from the giver's window (the quest is never in your log).\n")
         fh.write("-- skipTo = N, skipWhen = {...}: reaching this step while skipWhen holds, the route jumps to step N.\n")
         fh.write("-- was = N: the step's number in the route this one replaced (your place moves over).\n")
-        fh.write("local _, ns = ...\nns.HordeGuides = ns.HordeGuides or {}\nns.HordeGuides.horde = {\n")
+        fh.write("-- Only the route for your own faction is built (the other one's file stops here).\n")
+        fh.write("local _, ns = ...\nns.HordeGuides = ns.HordeGuides or {}\n")
+        fh.write(f'if ns.SkipRoute and ns.SkipRoute("{FACTION}") then return end\n')
+        fh.write(f"ns.HordeGuides.{FACTION} = {{\n")
         for n, s in enumerate(steps, 1):
             fh.write(step_line(s) + f" -- {n}\n")
         fh.write("}\n")
         if was_signature:
-            fh.write(f'ns.HordeGuides.hordeWas = "{was_signature}" -- the route this one replaced\n')
+            fh.write(f'ns.HordeGuides.{FACTION}Was = "{was_signature}" -- the route this one replaced\n')
     print("wrote", path)

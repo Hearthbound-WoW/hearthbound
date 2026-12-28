@@ -417,7 +417,7 @@ local function BuildSettingsPage(page)
     col = In("guide")
     col:Header("Levelling guide")
     col:Check("Show the guide", "guide",
-        "A RestedXP-style step-by-step Horde route that ticks off steps as you quest. Back and Next let you look over or skip steps. /hb guide")
+        "A RestedXP-style step-by-step route for your faction that ticks off steps as you quest. Back and Next let you look over or skip steps. /hb guide")
     col:Check("Guide arrow", "guideArrow", "A movable arrow pointing at the current guide step, with the yards to go. Shift-right-click it to hide.")
     col:Check("Current step in the panel", "guidePanel", "The current guide step as a line in the levelling panel.")
     col:Check("Skip quests too low for XP", "guideSkipGrey",

@@ -1,7 +1,7 @@
 # Hearthbound
 
 A levelling companion addon for WoW Forever (Interface 16001). Hearthbound
-brings a step-by-step Horde 1-60 guide, an XP panel and a set of quality-of-life
+brings a step-by-step 1-60 guide for the Horde and the Alliance, an XP panel and a set of quality-of-life
 tools into one window, and keeps a record of each character's journey to 60.
 
 ## Screenshots
@@ -21,8 +21,9 @@ tools into one window, and keeps a record of each character's journey to 60.
 ## Features
 
 **Levelling guide**
-- Walks the Horde 1-60 route one step at a time. Steps tick off as you accept,
-  finish and hand in quests, reach a spot, fly, set your hearth, train or enter a dungeon
+- Walks your faction's 1-60 route one step at a time: the Horde's or the Alliance's,
+  picked for each character by itself. Steps tick off as you accept, finish and hand
+  in quests, reach a spot, fly, set your hearth, train or enter a dungeon
 - Movable arrow with distance to the next step, numbered map pins, and a quest
   item button for steps that need an item used
 - Says when your hearthstone would get you to the next step sooner, and by how

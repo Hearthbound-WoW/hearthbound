@@ -448,8 +448,11 @@ print("templates:", Counter(template_faction.values()))
 for k, v in sorted(stats.items()):
     print("  %s: %d" % (k, v))
 # quests the levelling route and side guides ask about that the database lacks
-route = open(os.path.join(ADDON, "GuideData.lua"), encoding="utf-8").read()
-asked = {int(x) for x in re.findall(r"\bq=(\d+)", route)}
+asked = set()
+for name in ("GuideData.lua", "GuideDataAlliance.lua"):
+    if os.path.exists(os.path.join(ADDON, name)):
+        route = open(os.path.join(ADDON, name), encoding="utf-8").read()
+        asked |= {int(x) for x in re.findall(r"\bq=(\d+)", route)}
 missing = sorted(asked - set(quest_rows))
 print("route quests missing: %d %s" % (len(missing), missing[:20]))
 if WRITE:

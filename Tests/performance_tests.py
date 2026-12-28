@@ -284,9 +284,15 @@ check("...and not written out when it isn't", why[1] is None, why)
 L.globals().NS_DB = ns.QuestDB.Quest
 row_garbage = L.eval("""function()
     local db = NS_DB
-    local ids = {}
-    for _, id in ipairs(db.GetAllIds()) do ids[#ids + 1] = id if #ids == 150 then break end end
+    local ids, others = {}, {}
+    for _, id in ipairs(db.GetAllIds()) do
+        if #ids < 150 then ids[#ids + 1] = id elseif #others < 500 then others[#others + 1] = id end
+    end
+    collectgarbage("stop")
     for _, id in ipairs(ids) do db.Get(id, "requiredLevel") end
+    for _, id in ipairs(others) do db.Get(id, "requiredLevel") end -- (past the rows kept)
+    for _, id in ipairs(ids) do db.Get(id, "requiredLevel") end -- still used: kept again
+    collectgarbage("restart")
     collectgarbage() collectgarbage() collectgarbage("stop")
     local a = collectgarbage("count")
     for _, id in ipairs(ids) do db.Get(id, "requiredLevel") end
@@ -294,7 +300,7 @@ row_garbage = L.eval("""function()
     collectgarbage("restart")
     return b - a
 end""")()
-check("150 quests read, a clean-up, then read again: not taken apart again", row_garbage < 2, "%.1f KB" % row_garbage)
+check("150 quests read (and still read after 500 others), a clean-up, then read again: not taken apart again", row_garbage < 2, "%.1f KB" % row_garbage)
 
 # the start-up work first (the name index, built a slice a frame), as in game
 L.execute("for _ = 1, 400 do MOCK.time = MOCK.time + 0.01 MOCK.RunTickers() end SETTLE()")
