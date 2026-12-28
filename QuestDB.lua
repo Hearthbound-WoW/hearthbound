@@ -111,9 +111,19 @@ local function Table(datatype)
     local recent, slot, keep = {}, 0, KEEP[datatype] or 50
     local t = {}
 
+    -- one of the last few used: kept (row.at is its place among them)
+    local function Keep(row)
+        slot = slot % keep + 1
+        recent[slot] = row
+        row.at = slot
+    end
+
     local function Row(id)
         local row = split[id]
-        if row then return row end
+        if row then
+            if recent[row.at] ~= row then Keep(row) end -- still used: kept again
+            return row
+        end
         local text = type(id) == "number" and rows[id]
         if not text then return nil end
         row = { raw = {}, value = {} }
@@ -123,8 +133,7 @@ local function Table(datatype)
             row.raw[k] = f
         end
         split[id] = row
-        slot = slot % keep + 1
-        recent[slot] = row
+        Keep(row)
         return row
     end
 

@@ -1,7 +1,7 @@
 local ADDON_NAME, ns = ...
 
--- Levelling guide: walks the Horde 1-60 route (GuideData.lua) one step at a
--- time, like RestedXP. Steps tick off by themselves as you accept, finish and
+-- Levelling guide: walks your faction's 1-60 route (GuideData.lua for the
+-- Horde, GuideDataAlliance.lua for the Alliance) one step at a time, like RestedXP. Steps tick off by themselves as you accept, finish and
 -- hand in quests, reach a spot, fly, hearth, train or enter a dungeon. Back and
 -- Next let you look over or skip steps, and a movable arrow points at the step
 -- with the yards to go.
@@ -29,6 +29,7 @@ K.TYPE_LOOK = {
 -- the guide's name and description (GuideData.lua holds the route)
 K.GUIDE_INFO = {
     horde = { "Horde", "The Horde 1-60 route for WoW Forever." },
+    alliance = { "Alliance", "The Alliance 1-60 route for WoW Forever." },
 }
 local WIDTH = 320
 local ARROW_TEXTURE = "Interface\\AddOns\\Hearthbound\\Media\\GuideArrow"
@@ -51,6 +52,8 @@ local ZONE_MAPS = {
     [361] = 1448, [618] = 1452, [3] = 1418, [51] = 1427, [28] = 1422, [139] = 1423,
     [36] = 1416, [16] = 1447, [46] = 1428, [1377] = 1451, [16593] = 2521, [493] = 1450, [4] = 1419,
     [16591] = 2548, [16651] = 2652, [616] = 2482, -- the Riverglades, Shen'dralas, Mount Hyjal
+    [1] = 1426, [12] = 1429, [40] = 1436, [38] = 1432, [44] = 1433, [10] = 1431, [11] = 1437, -- the Alliance's
+    [141] = 1438, [148] = 1439, [41] = 1430, [1519] = 1453, [1537] = 1455, [1657] = 1457,
 }
 
 local list = {}    -- this character's steps, in order
@@ -2285,7 +2288,7 @@ function K.InnSpot()
     if type(bind) ~= "string" or bind == "" then return nil end
     if innFor ~= bind then
         innFor, innSpot = bind, nil
-        local route = ns.HordeGuides and ns.HordeGuides[ns.db.guideEdition or "horde"]
+        local route = ns.HordeGuides and ns.HordeGuides[K.RouteEdition()]
         for _, h in ipairs(route or K.NONE) do
             if h.t == "SH" and h.x and h.y and Matches(h.text, bind) then
                 local mapID = MapFor(h)
@@ -5268,6 +5271,22 @@ function K.ExtrasAfter(data, edition)
     return out
 end
 
+-- the route to follow: your faction's (only it is loaded in game), else the one
+-- chosen, else any there is
+function K.RouteEdition()
+    local guides = ns.HordeGuides or {}
+    local mine = Safe(UnitFactionGroup, "player")
+    mine = type(mine) == "string" and mine:lower() or ""
+    if type(guides[mine]) == "table" then return mine end
+    if type(guides[ns.db.guideEdition]) == "table" then return ns.db.guideEdition end
+    for _, key in ipairs({ "horde", "alliance" }) do
+        if type(guides[key]) == "table" then return key end
+    end
+    for key, data in pairs(guides) do
+        if type(data) == "table" then return key end
+    end
+end
+
 local function Load()
     local guides = ns.HordeGuides or {}
     -- a dungeon's or an attunement's guide in place of the route (GuideSideData.lua)
@@ -5275,8 +5294,7 @@ local function Load()
     local sideData = side and K.Sides()[side.key]
     if side and not sideData then ns.cdb.side, side = nil, nil end
     K.side = sideData and { key = side.key, from = side.from, data = sideData } or nil
-    edition = sideData and side.key or guides[ns.db.guideEdition] and ns.db.guideEdition
-        or (guides.horde and "horde") or next(guides)
+    edition = sideData and side.key or K.RouteEdition()
     local data = sideData and sideData.steps or guides[edition] or {}
     local race, class = PlayerRace(), PlayerClass()
     local oldList, oldBy = list, byNumber -- (built again: your place may be a step that's gone now)
@@ -5816,9 +5834,6 @@ end
 
 function ns.GuideCommand(arg)
     arg = (arg or ""):lower()
-    if UnitFactionGroup("player") ~= "Horde" then
-        return ns.Print("The levelling guide is a Horde route - it doesn't cover your faction yet.")
-    end
     if not state then return ns.Print("The guide is still loading - try again in a moment.") end
     if arg == "find" then return ns.GuideFindPlace() end
     if arg:find("^why") then return ns.GuideWhy(tonumber(arg:match("%d+"))) end
@@ -5916,10 +5931,9 @@ ns.AddSection(5, function(add)
 end)
 
 table.insert(ns.inits, function()
-    if UnitFactionGroup("player") ~= "Horde" and UnitFactionGroup("player") ~= nil then return end
-    -- there's one route now: progress and skipped zones saved under the old
-    -- route names move over to it (the route kept its steps, so your place holds)
-    if ns.HordeGuides and ns.HordeGuides.horde then
+    -- the Horde had one route before the Alliance's came: progress and skipped zones
+    -- saved under the old route names move over to it (it kept its steps, so your place holds)
+    if ns.HordeGuides and ns.HordeGuides.horde and UnitFactionGroup("player") ~= "Alliance" then
         ns.db.guideEdition = "horde"
         ns.db.guidePolestarSwitch = nil
         ns.cdb.guide = ns.cdb.guide or {}

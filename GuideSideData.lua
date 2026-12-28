@@ -3,7 +3,9 @@
 -- Quest, NPC, object, item and spawn data from forever-db (github.com/fitzforge/polestar,
 -- forever-db/), GPL-3.0. Built by Tests/side_guides_import.py - don't edit by hand.
 -- Steps are in the levelling route's format (GuideData.lua); mapID/x/y are where to go.
+-- Only your own faction's are built (the other one's file stops here).
 local _, ns = ...
+if ns.SkipRoute and ns.SkipRoute("horde") then return end
 ns.SideGuides = {
   ["dungeon:rfc"] = { kind="dungeon", dungeon="rfc", name="Ragefire Chasm", min=13, max=18, level=15, questIds={5722, 5724, 5725, 5726, 5761},
     steps = {

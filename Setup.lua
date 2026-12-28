@@ -39,10 +39,6 @@ local PAGES = {
     {
         title = "Levelling guide", icon = I .. "INV_Misc_Map_01",
         text = function()
-            if UnitFactionGroup("player") ~= "Horde" then
-                return "The step-by-step route is Horde only for now, so it stays hidden on this character. "
-                    .. "These choices still apply to your Horde characters."
-            end
             return "A RestedXP-style route from 1 to 60. Steps tick off by themselves as you pick up, finish and "
                 .. "hand in quests, and Back / Next let you look ahead or skip. The arrow points at the current step "
                 .. "with the yards to go."

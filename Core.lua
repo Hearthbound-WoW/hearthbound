@@ -81,7 +81,7 @@ ns.defaults = {
     guideArrow = true, -- its arrow
     guideHearthHint = true, -- "Hearth to Ratchet: saves about 6 min" when hearthing is quicker
     guidePanel = true, -- the current step in the panel
-    guideEdition = "horde",
+    guideEdition = "horde", -- (the route for a faction the game hasn't told yet; your own faction's comes first)
     guideSkipGrey = true, -- the guide passes quests too low to give you real XP
     guideAdaptive = true,    -- the guide sends you to quests in your log you can get on with nearby
     guideClassQuests = true, -- and shows your class quests
@@ -229,6 +229,15 @@ end
 function ns.Safe(fn, ...)
     if not fn then return end
     return Collect(pcall(fn, ...))
+end
+
+-- GuideData.lua and GuideDataAlliance.lua each hold one faction's route, and
+-- only yours is built: the other's file stops at its first lines (true here).
+-- Both are, if the game doesn't say your faction yet.
+function ns.SkipRoute(faction)
+    local mine = UnitFactionGroup and UnitFactionGroup("player")
+    if mine ~= "Horde" and mine ~= "Alliance" then return false end
+    return mine:lower() ~= faction
 end
 
 ---------------------------------------------------------------------------

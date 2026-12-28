@@ -1,5 +1,6 @@
 # Builds GuideSideData.lua: a guide of its own for each dungeon's quests and for
-# each attunement or key, for the Horde.
+# each attunement or key, for the Horde - or, with --alliance, GuideSideDataAlliance.lua
+# for the Alliance.
 #
 #   dungeon:<key>  pick up the dungeon's quests (and the quests they need first),
 #                  go in, do them, then hand them in
@@ -13,7 +14,7 @@
 # Where forever-db doesn't know who gives a quest or where they stand, the
 # offline quest export the route import uses fills in (Tests/questiedb.json).
 #
-# Run: python Tests/side_guides_import.py <forever-db folder> [--write]
+# Run: python Tests/side_guides_import.py <forever-db folder> [--alliance] [--write]
 import json
 import math
 import os
@@ -25,12 +26,17 @@ ADDON = os.path.join(HERE, "..")
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 WRITE = "--write" in sys.argv
 if not args:
-    sys.exit("usage: side_guides_import.py <forever-db folder> [--write]")
+    sys.exit("usage: side_guides_import.py <forever-db folder> [--alliance] [--write]")
 DB = os.path.join(args[0], "data") if os.path.isdir(os.path.join(args[0], "data")) else args[0]
-OUT = os.path.join(ADDON, "GuideSideData.lua")
+ALLIANCE = "--alliance" in sys.argv
+FACTION = "Alliance" if ALLIANCE else "Horde"
+OUT = os.path.join(ADDON, "GuideSideDataAlliance.lua" if ALLIANCE else "GuideSideData.lua")
 
-HORDE_RACES = {2: "orc", 16: "undead", 32: "tauren", 128: "troll", 1 << 33: "skyborne"}
-HORDE_MASK = sum(HORDE_RACES)
+# this faction's races (the game's race bits; Skyborne are bit 33 for the Horde, 32 for the Alliance)
+MY_RACES = ({1: "human", 4: "dwarf", 8: "nightelf", 64: "gnome", 1 << 32: "skyborne"} if ALLIANCE else
+            {2: "orc", 16: "undead", 32: "tauren", 128: "troll", 1 << 33: "skyborne"})
+MY_MASK = sum(MY_RACES)
+OTHER_SIDE = 2 if ALLIANCE else 1  # a quest's side: 1 the Alliance's only, 2 the Horde's
 CLASSES = {1: "warrior", 2: "paladin", 4: "hunter", 8: "rogue", 16: "priest", 64: "shaman", 128: "mage",
            256: "warlock", 1024: "druid"}
 JUNK = re.compile(r"^(DND|\[DEPRECATED\]|zzOLD|<NYI>|<TXT>|TEST|\[PH\]|REUSE|UNUSED)", re.I)
@@ -61,10 +67,10 @@ ENTRANCES = {"brd": (1428, 29.4, 38.3), "brs": (1428, 29.4, 38.3)}
 ATTUNEMENTS = [
     ("brd", "Shadowforge Key", "Blackrock Depths' back door, and the way to the Dark Iron dwarves", [3802], 1428),
     ("mara", "Scepter of Celebras", "A shortcut into Maraudon's inner halls", [7046], 1443),
-    ("scholo", "Skeleton Key", "The key to Scholomance", [5511], 1422),
+    ("scholo", "Skeleton Key", "The key to Scholomance", [5505 if ALLIANCE else 5511], 1422),
     ("ubrs", "Seal of Ascension", "Upper Blackrock Spire", [4743], 1428),
     ("mc", "Molten Core", "Attunement to the Core", [7848], 1428),
-    ("onyxia", "Onyxia's Lair", "The Drakefire Amulet, for Onyxia's Lair", [6602], 1445),
+    ("onyxia", "Onyxia's Lair", "The Drakefire Amulet, for Onyxia's Lair", [6502 if ALLIANCE else 6602], 1445),
     ("bwl", "Blackwing Lair", "Blackhand's Command, for Blackwing Lair", [7761], 1428),
 ]
 # a dungeon quest needing more quests than this first is for later (a zone's whole story)
@@ -77,8 +83,9 @@ AREA_INSIDE = {a: INSTANCES[INSTANCE_BY_KEY[k]] for k, areas in CLASSIC_AREAS.it
 AREA_INSIDE.update({2717: INSTANCES[409], 2159: INSTANCES[249], 2677: INSTANCES[469], 1977: INSTANCES[309]})
 # hand-checked places where the data's spawn is off
 PLACE_FIX = {("npc", 9026): (1428, 29.4, 38.3)}  # Overmaster Pyron, by Blackrock Depths' door
-# where a trip starts: the capital on that continent (world yards)
-START = {1: (1600.0, -4400.0), 0: (1630.0, 240.0)}
+# where a trip starts: the capital on that continent (world yards): Darnassus and Stormwind,
+# or Orgrimmar and the Undercity
+START = {1: (9950.0, 2280.0), 0: (-8830.0, 625.0)} if ALLIANCE else {1: (1600.0, -4400.0), 0: (1630.0, 240.0)}
 
 
 def rows(table):
@@ -137,7 +144,10 @@ def export_who(q, which):
 def export_place(kind, ident):
     """(uiMap, x, y) for an NPC or object from the export, or None"""
     r = EXPORT.get({"npc": "Npc", "object": "Object"}.get(kind, ""), {}).get(str(ident)) or {}
-    for area, coords in (r.get("spawns") or {}).items():
+    found = r.get("spawns") or {}
+    if isinstance(found, list):  # only in zone 1 (Dun Morogh): exported as an array
+        found = {str(i + 1): v for i, v in enumerate(found) if v}
+    for area, coords in found.items():
         if int(area) in AREA_INSIDE:
             return AREA_INSIDE[int(area)]
         ui = AREA_MAPS.get(int(area))
@@ -152,12 +162,12 @@ def warn(text):
     warnings.append(text)
 
 
-def horde_ok(q):
+def faction_ok(q):
     r = Q.get(q)
-    if not r or r.get("side") == 1 or r.get("repeatable"):
+    if not r or r.get("side") == OTHER_SIDE or r.get("repeatable"):
         return False
     races = r.get("races") or 0
-    if races and not (races & HORDE_MASK):
+    if races and not (races & MY_MASK):
         return False
     return not JUNK.match(r.get("title") or "")
 
@@ -222,7 +232,7 @@ def required(q):
             out.append(r["pre"])
         else:
             anyOf.append(r["pre"])
-    choices = sorted(p for p in anyOf if horde_ok(p))
+    choices = sorted(p for p in anyOf if faction_ok(p))
     if choices:
         out.append(choices[0])
     return [p for p in out if p in Q]
@@ -302,8 +312,8 @@ def base_step(t, q, loc, who, note=None):
     if q >= 90000:
         s["foreverOnly"] = True
     races = r.get("races") or 0
-    if races and (races & HORDE_MASK) != HORDE_MASK:
-        s["races"] = [n for bit, n in HORDE_RACES.items() if races & bit]
+    if races and (races & MY_MASK) != MY_MASK:
+        s["races"] = [n for bit, n in MY_RACES.items() if races & bit]
     classes = r.get("classes") or 0
     if classes:
         s["classes"] = [n for bit, n in CLASSES.items() if classes & bit]
@@ -435,7 +445,7 @@ def dungeon_quests(d):
     seen_titles = set()
     for q in sorted(ids):
         r = Q.get(q)
-        if not r or not horde_ok(q) or (r.get("level") or 60) < lo or not (q in starts or export_who(q, "A")):
+        if not r or not faction_ok(q) or (r.get("level") or 60) < lo or not (q in starts or export_who(q, "A")):
             continue
         title = (r.get("title") or "").lower()
         if title in seen_titles:
@@ -454,7 +464,7 @@ def strip(steps):
 def build_dungeon(d):
     qs = dungeon_quests(d)
     if not qs:
-        warn("%s: no quests for the Horde" % d["name"])
+        warn("%s: no quests for the %s" % (d["name"], FACTION))
         return None
     gate, gate_note = entrance_of(d)
     start_world = None
@@ -469,7 +479,7 @@ def build_dungeon(d):
             continue
         loc, who = giver(q, "A")
         before = [p for p in chain(q) if p != q]
-        bad = [p for p in before if not horde_ok(p) or not giver(p, "A")[0] or giver(p, "A")[0]["inside"]
+        bad = [p for p in before if not faction_ok(p) or not giver(p, "A")[0] or giver(p, "A")[0]["inside"]
                or (giver(p, "A")[1] or ("", 0))[0] == "item"]
         if len(before) > MAX_LEAD_IN:
             later.append("%s (after %d quests from %s)" % (Q[q]["title"], len(before), Q[before[0]]["title"]))
@@ -549,8 +559,8 @@ def build_dungeon(d):
 def build_attunement(key, name, desc, finals, home):
     groups, placed = [], set()
     for f in finals:
-        if not horde_ok(f):
-            warn("%s: quest %d isn't for the Horde" % (name, f))
+        if not faction_ok(f):
+            warn("%s: quest %d isn't for the %s" % (name, f, FACTION))
             return None
         group = []
         for q in chain(f):
@@ -570,7 +580,7 @@ def build_attunement(key, name, desc, finals, home):
 guides = {}
 done_brs = False
 for d in dungeon_entries():
-    if d.get("faction") == "A":
+    if d.get("faction") == ("H" if ALLIANCE else "A"):
         continue
     if d["key"] in ("lbrs", "ubrs"):
         if done_brs:
@@ -615,12 +625,14 @@ STEP_ORDER = ["t", "q", "name", "level", "foreverOnly", "dungeonName", "text", "
               "target", "note", "races", "classes", "section"]
 
 if WRITE:
-    out = ["-- Side guides for the Horde: each dungeon's quests (pick them up, with the quests they",
+    out = ["-- Side guides for the %s: each dungeon's quests (pick them up, with the quests they" % FACTION,
            "-- need first; go in; do them; hand them in) and each attunement or key, step by step.",
            "-- Quest, NPC, object, item and spawn data from forever-db (github.com/fitzforge/polestar,",
            "-- forever-db/), GPL-3.0. Built by Tests/side_guides_import.py - don't edit by hand.",
            "-- Steps are in the levelling route's format (GuideData.lua); mapID/x/y are where to go.",
+           "-- Only your own faction's are built (the other one's file stops here).",
            "local _, ns = ...",
+           'if ns.SkipRoute and ns.SkipRoute("%s") then return end' % FACTION.lower(),
            "ns.SideGuides = {"]
     for key in sorted(guides, key=lambda k: (guides[k]["kind"] != "dungeon", guides[k].get("min") or guides[k]["level"], k)):
         g = guides[key]

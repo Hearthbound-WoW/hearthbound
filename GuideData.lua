@@ -21,8 +21,10 @@
 -- direct = true: a hand-in straight from the giver's window (the quest is never in your log).
 -- skipTo = N, skipWhen = {...}: reaching this step while skipWhen holds, the route jumps to step N.
 -- was = N: the step's number in the route this one replaced (your place moves over).
+-- Only the route for your own faction is built (the other one's file stops here).
 local _, ns = ...
 ns.HordeGuides = ns.HordeGuides or {}
+if ns.SkipRoute and ns.SkipRoute("horde") then return end
 ns.HordeGuides.horde = {
   {t="A", q=92460, name="Coming of Age", foreverOnly=true, z=16593, x=42.82, y=23.39, target={kind="npc", id=251362, name="Ailee Farheart"}, note="Ailee Farheart", tip="You wake in Thendal Village, in the north of the isle. Ailee stands by the path, Rorian at the village centre.", races={"skyborne"}, section="Zephras Isle (1-15)", zoneName="Zephras Isle", p=1, place="Thendal Village", was=1}, -- 1
   {t="T", q=92460, name="Coming of Age", foreverOnly=true, z=16593, x=42.05, y=23.49, target={kind="npc", id=251361, name="Rorian the Dayseeker"}, note="Rorian the Dayseeker", races={"skyborne"}, section="Zephras Isle (1-15)", zoneName="Zephras Isle", p=1, place="Thendal Village", was=2}, -- 2
