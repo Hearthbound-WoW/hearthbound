@@ -96,13 +96,19 @@ end
 
 local NOTHING = {} -- a field that was looked at and is empty
 
+-- how many of the rows last taken apart are kept whatever the garbage collector
+-- does: the guide reads the same hundred or so quests every second, and taking
+-- them apart again after each clean-up only makes more garbage
+local KEEP = { Quest = 400, Npc = 100, Object = 50, Item = 100 }
+
 local function Table(datatype)
     local rows, names = ROWS[datatype], FIELDS[datatype]
     local index = {}
     for i, field in ipairs(names) do index[field] = i end
     -- rows taken apart so far: { raw fields } plus what each parsed to; the
-    -- garbage collector may drop any of them (they're rebuilt when asked for)
+    -- garbage collector may drop any but the last few (they're rebuilt when asked for)
     local split = setmetatable({}, { __mode = "v" })
+    local recent, slot, keep = {}, 0, KEEP[datatype] or 50
     local t = {}
 
     local function Row(id)
@@ -117,6 +123,8 @@ local function Table(datatype)
             row.raw[k] = f
         end
         split[id] = row
+        slot = slot % keep + 1
+        recent[slot] = row
         return row
     end
 

@@ -30,6 +30,8 @@ local ZONE_MAP_TYPE = 3   -- Enum.UIMapType.Zone: zones, cities and smaller maps
 local groups = {}         -- what's pinned now
 local worldPool, miniPool = {}, {}
 local lastSignature
+local lastInputs = { at = 0 } -- what the pins were last grouped from
+local REGROUP_SECONDS = 30
 local refreshQueued = false
 
 local function Safe(fn, ...)
@@ -107,6 +109,7 @@ end
 -- What to pin
 ---------------------------------------------------------------------------
 -- quest givers grouped by spot: { mapID, x, y, giver, turnin, quests = { { title, level, turnin } } }
+local DIFF_RANK = { normal = 3, easy = 2, hard = 1 }
 local function Groups()
     local out, byKey = {}, {}
     local function Add(mapID, x, y, giver, quest)
@@ -121,8 +124,7 @@ local function Groups()
         g.quests[#g.quests + 1] = quest
         if quest.turnin then g.turnin = true end
         -- the pin takes the colour of the quest nearest your level there
-        local rank = { normal = 3, easy = 2, hard = 1 }
-        if quest.diff and (rank[quest.diff] or 0) > (rank[g.diff or ""] or 0) then g.diff = quest.diff end
+        if quest.diff and (DIFF_RANK[quest.diff] or 0) > (DIFF_RANK[g.diff or ""] or 0) then g.diff = quest.diff end
     end
 
     -- hand-ins first, so a giver with both shows "?"
@@ -400,6 +402,23 @@ function ns.RefreshQuestPins()
         lastSignature = nil
         return
     end
+    -- what the pins are made from: the quests you could take (kept, and made anew
+    -- when they change), your level and the finished quests in your log. The same
+    -- as last time: nothing to group again (most quest log updates are only a
+    -- count going up). Grouped again every half minute all the same, for hand-ins
+    -- the database didn't know yet.
+    local available = ns.AvailableQuests and ns.AvailableQuests()
+    local level = UnitLevel("player")
+    local ready, readyHash = 0, 0
+    for _, q in ipairs(ns.openQuests or {}) do
+        if q.complete then ready, readyHash = ready + 1, (readyHash * 31 + (tonumber(q.id) or 0)) % 2147483647 end
+    end
+    local inputs = lastInputs
+    if lastSignature and inputs.available == available and inputs.level == level and inputs.ready == ready
+        and inputs.readyHash == readyHash and GetTime() - inputs.at < REGROUP_SECONDS then
+        return
+    end
+    inputs.available, inputs.level, inputs.ready, inputs.readyHash, inputs.at = available, level, ready, readyHash, GetTime()
     local found = Groups()
     -- skip the redraw when nothing changed
     local parts = {}

@@ -232,6 +232,55 @@ function ns.Safe(fn, ...)
 end
 
 ---------------------------------------------------------------------------
+-- What the quest log says about a quest, kept until the log changes. The game
+-- makes new tables each time it's asked for a quest's objectives, and the
+-- guide, the targets and the panel ask many times a second: kept, the same
+-- tables do for all of them. Dropped on every quest event (these handlers are
+-- the first to run), and after ten seconds in case a change came without one.
+-- The tables are shared: read them, don't change them.
+---------------------------------------------------------------------------
+local QUEST_LOG_KEEP = 10
+local questLogKept, questLogMade = {}, 0
+
+-- build(q) gives up to two values; what it gave last for kind and q, if still good
+function ns.QuestLogKept(kind, q, build)
+    local now = GetTime()
+    if now - questLogMade > QUEST_LOG_KEEP then
+        wipe(questLogKept)
+        questLogMade = now
+    end
+    local byQuest = questLogKept[kind]
+    if not byQuest then
+        byQuest = {}
+        questLogKept[kind] = byQuest
+    end
+    local kept = byQuest[q]
+    if kept then return kept[1], kept[2] end
+    local a, b = build(q)
+    byQuest[q] = { a, b }
+    return a, b
+end
+
+local function GetObjectives(q)
+    return ns.Safe(C_QuestLog.GetQuestObjectives, q)
+end
+
+-- C_QuestLog.GetQuestObjectives(q), kept as above (nil on a client without it)
+function ns.LogObjectives(q)
+    if not (C_QuestLog and C_QuestLog.GetQuestObjectives) or q == nil then return nil end
+    return (ns.QuestLogKept("objectives", q, GetObjectives))
+end
+
+local function ForgetQuestLog()
+    wipe(questLogKept)
+    questLogMade = GetTime()
+end
+for _, event in ipairs({ "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "QUEST_WATCH_UPDATE", "QUEST_ACCEPTED",
+                         "QUEST_REMOVED", "QUEST_TURNED_IN", "QUEST_COMPLETE", "QUEST_FINISHED", "PLAYER_ENTERING_WORLD" }) do
+    ns.On(event, ForgetQuestLog)
+end
+
+---------------------------------------------------------------------------
 -- Movable frames
 ---------------------------------------------------------------------------
 ns.movers = {}

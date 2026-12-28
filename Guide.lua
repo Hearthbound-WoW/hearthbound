@@ -125,10 +125,15 @@ end
 ---------------------------------------------------------------------------
 -- The quest checks below run for hundreds of steps every evaluation: their
 -- answers are kept for the rest of the frame (GetTime() doesn't change within one)
-local memoTime, memo = -1, nil
+local memoTime, memo = -1, {}
 local function Memo(kind)
     local now = GetTime()
-    if now ~= memoTime then memoTime, memo = now, {} end
+    if now ~= memoTime then
+        -- emptied, not made anew: some hold hundreds of quests, and new ones each
+        -- frame would be that much garbage
+        memoTime = now
+        for _, m in pairs(memo) do wipe(m) end
+    end
     local m = memo[kind]
     if not m then m = {} memo[kind] = m end
     return m
@@ -157,7 +162,7 @@ end
 -- every objective of a quest in your log finished (for when the game's own
 -- "complete" flag lags or isn't set, as with some collect quests)
 -- the quest log's own lines for a quest (older API): { { text, finished } }, or nil
-local function LeaderBoard(q)
+function K.ReadLeaderBoard(q)
     local index = GetQuestLogIndexByID and Safe(GetQuestLogIndexByID, q)
     if not (type(index) == "number" and index > 0 and GetNumQuestLeaderBoards and GetQuestLogLeaderBoard) then return nil end
     local n = Safe(GetNumQuestLeaderBoards, index) or 0
@@ -168,9 +173,13 @@ local function LeaderBoard(q)
     end
     return out, index
 end
+-- (kept until the quest log changes, like the objectives: shared, so read only)
+local function LeaderBoard(q)
+    return ns.QuestLogKept("leaderboard", q, K.ReadLeaderBoard)
+end
 
 local function ObjectivesDone(q)
-    local objectives = C_QuestLog and C_QuestLog.GetQuestObjectives and Safe(C_QuestLog.GetQuestObjectives, q)
+    local objectives = ns.LogObjectives(q)
     if type(objectives) == "table" and #objectives > 0 then
         local all = true
         for _, o in ipairs(objectives) do
@@ -199,7 +208,7 @@ end
 -- one objective of a quest in your log done? (n: 1-based, in the quest log's order)
 -- - for a step that does one objective here and the others somewhere else
 function K.ObjectiveFinished(q, n)
-    local objectives = C_QuestLog and C_QuestLog.GetQuestObjectives and Safe(C_QuestLog.GetQuestObjectives, q)
+    local objectives = ns.LogObjectives(q)
     local o = type(objectives) == "table" and objectives[n]
     if o then
         if o.finished then return true end
@@ -1080,7 +1089,7 @@ end
 
 -- a quest in your log with no objectives at all (finished or not doesn't matter)
 function K.TalkOnly(q)
-    local objectives = C_QuestLog and C_QuestLog.GetQuestObjectives and Safe(C_QuestLog.GetQuestObjectives, q)
+    local objectives = ns.LogObjectives(q)
     local lines = LeaderBoard(q)
     if type(objectives) ~= "table" and not lines then return false end -- the game doesn't say
     return #(type(objectives) == "table" and objectives or K.NONE) == 0 and #(lines or K.NONE) == 0
@@ -2447,8 +2456,7 @@ local function Details(s)
             if e then
                 have = have + 1
                 lines[#lines + 1] = e.complete and ("|cff6fdc6f" .. (e.title or "?") .. " - done|r") or ("|cffffd200" .. (e.title or "?") .. "|r")
-                local objectives = not e.complete and C_QuestLog and C_QuestLog.GetQuestObjectives
-                    and Safe(C_QuestLog.GetQuestObjectives, id)
+                local objectives = not e.complete and ns.LogObjectives(id)
                 for _, o in ipairs(type(objectives) == "table" and objectives or K.NONE) do
                     if o.text and o.text ~= "" and not o.finished then lines[#lines + 1] = "|cffcccccc   - " .. o.text .. "|r" end
                 end
@@ -2529,7 +2537,7 @@ local function Details(s)
         lines[#lines + 1] = "|cffff8844Not finished yet - do the objectives below first (the arrow points at them).|r"
     end
     if (s.t == "C" or (s.t == "T" and StillToDo(s))) and C_QuestLog and C_QuestLog.GetQuestObjectives then
-        local objectives = Safe(C_QuestLog.GetQuestObjectives, s.q)
+        local objectives = ns.LogObjectives(s.q)
         for _, o in ipairs(type(objectives) == "table" and objectives or {}) do
             if o.text and o.text ~= "" then
                 lines[#lines + 1] = (o.finished and "|cff6fdc6f" or "|cffcccccc") .. "- " .. o.text .. "|r"
@@ -3510,7 +3518,7 @@ end
 ---------------------------------------------------------------------------
 -- one objective's count, as the quest log has it: have, need (nil when there's no count)
 function K.ObjectiveCount(q, n)
-    local objectives = C_QuestLog and C_QuestLog.GetQuestObjectives and Safe(C_QuestLog.GetQuestObjectives, q)
+    local objectives = ns.LogObjectives(q)
     if type(objectives) ~= "table" then return nil end
     local o = objectives[n or 1]
     if not o or (not n and #objectives ~= 1) then return nil end
@@ -5726,7 +5734,7 @@ function ns.GuideWhy(q)
     local onQuest = C_QuestLog and C_QuestLog.IsOnQuest and Safe(C_QuestLog.IsOnQuest, q)
     local isComplete = C_QuestLog and C_QuestLog.IsComplete and Safe(C_QuestLog.IsComplete, q)
     ns.Print(format("  C_QuestLog.IsOnQuest: %s   IsComplete: %s", tostring(onQuest), tostring(isComplete)))
-    local objectives = C_QuestLog and C_QuestLog.GetQuestObjectives and Safe(C_QuestLog.GetQuestObjectives, q)
+    local objectives = C_QuestLog and C_QuestLog.GetQuestObjectives and Safe(C_QuestLog.GetQuestObjectives, q) -- the game's own, not the kept copy
     for _, o in ipairs(type(objectives) == "table" and objectives or {}) do
         ns.Print(format("  objective: %s  finished=%s  %s/%s", tostring(o.text), tostring(o.finished), tostring(o.numFulfilled), tostring(o.numRequired)))
     end
