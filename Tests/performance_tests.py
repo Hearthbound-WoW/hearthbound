@@ -17,12 +17,13 @@ def check(name, cond, info=""):
         fails.append(name)
 
 
-def addon(setup=""):
+def addon(setup="", real_db=False):
     L = LuaRuntime(unpack_returned_tuples=True)
     L.execute(open(os.path.join(HERE, "wowmock.lua"), encoding="utf-8").read())
     L.execute(setup)
     ns = L.table()
-    if setup:
+    fake_db = setup and not real_db
+    if fake_db:
         # a stand-in quest database instead of the real one
         ns.QuestDB = L.globals().LibQuestieDB
     load = L.eval("""function(src, name, ns)
@@ -32,7 +33,7 @@ def addon(setup=""):
         return ok, e
     end""")
     for f in [l.strip() for l in open(os.path.join(ADDON, "Hearthbound.toc"), encoding="utf-8") if l.strip() and not l.startswith("#")]:
-        if setup and f in ("QuestDBData.lua", "QuestDB.lua"):
+        if fake_db and f in ("QuestDBData.lua", "QuestDB.lua"):
             continue
         ok, err = load(open(os.path.join(ADDON, f), encoding="utf-8").read(), f, ns)
         if not ok:
@@ -187,6 +188,128 @@ check("...and the old one's text, click and tooltip are gone", v.lines[1].text i
 check("the next one's old click and icon are gone too", v.lines[2].onClick is None and v.lines[2].icon is None and v.lines[2].collapsed is None)
 check("the table really is reused", same)
 check("lines from before the redraw don't linger", v.lines[3] is None)
+
+# 6. a long session's garbage: what the game asks for again and again is kept,
+# not made anew each time. A full quest log in Durotar, walking about.
+LOG = r"""
+do -- one stub per unknown game global, as the game's own would be (not new on every read)
+    local mt = getmetatable(_G)
+    local made, orig = {}, mt.__index
+    mt.__index = function(t, k)
+        local v = made[k]
+        if v == nil then v = orig(t, k) made[k] = v end
+        return v
+    end
+end
+MOCK.qlog, MOCK.asked = {}, { objectives = 0 }
+for i, id in ipairs({ 4641, 788, 789, 790, 792, 794, 805, 2383, 3087, 1485, 784, 791, 830, 818, 837, 806, 815, 825, 826, 831 }) do
+    MOCK.qlog[i] = { title = "Quest " .. id, questID = id, level = 5, isHeader = false, isComplete = (i % 4 == 0) and 1 or nil }
+end
+C_QuestLog.GetNumQuestLogEntries = function() return #MOCK.qlog end
+C_QuestLog.GetInfo = function(i) return MOCK.qlog[i] end
+C_QuestLog.IsOnQuest = function(q) for _, e in ipairs(MOCK.qlog) do if e.questID == q then return true end end return false end
+C_QuestLog.GetQuestObjectives = function(q)
+    if q == 788 then MOCK.asked.objectives = MOCK.asked.objectives + 1 end
+    return { { text = "Thing slain: 2/8", type = "monster", finished = false, numFulfilled = 2, numRequired = 8 } }
+end
+function GetNumQuestLogEntries() return #MOCK.qlog, #MOCK.qlog end
+function GetQuestLogTitle(i) local e = MOCK.qlog[i] if e then return e.title, e.level, nil, false, nil, e.isComplete, nil, e.questID end end
+MOCK.px, MOCK.py = 0.52, 0.68
+C_Map.GetPlayerMapPosition = function() return { x = MOCK.px, y = MOCK.py, GetXY = function(s) return s.x, s.y end } end
+"""
+L, ns = addon(LOG, real_db=True)
+G = L.globals()
+L.execute(r"""
+function FIRE(event, ...)
+    for _, f in ipairs(MOCK.frames) do
+        local fn = rawget(f, "_scripts") and f._scripts.OnEvent
+        local ev = rawget(f, "_events")
+        if type(ev) ~= "table" then ev = nil end
+        if fn and (not ev or ev[event]) then pcall(fn, f, event, ...) end
+    end
+end
+function SETTLE() for _ = 1, 4000 do if #MOCK.timers == 0 then return end MOCK.time = MOCK.time + 0.05 MOCK.RunTimers() end end
+function GARBAGE(fn, n)
+    collectgarbage() collectgarbage() collectgarbage("stop")
+    local a = collectgarbage("count")
+    for i = 1, n do fn(i) end
+    local b = collectgarbage("count")
+    collectgarbage("restart")
+    return (b - a) / n
+end
+""")
+L.execute('FIRE("QUEST_LOG_UPDATE") SETTLE()')
+asked = L.eval("""function(ns)
+    MOCK.time = MOCK.time + 11 -- nothing kept from before
+    MOCK.asked.objectives = 0
+    local first = ns.LogObjectives(788)
+    local same = true
+    for i = 1, 50 do same = same and ns.LogObjectives(788) == first end
+    local once = MOCK.asked.objectives
+    FIRE("QUEST_LOG_UPDATE")
+    local fresh = ns.LogObjectives(788) ~= first
+    local afterEvent = MOCK.asked.objectives
+    local kept = ns.LogObjectives(788)
+    MOCK.time = MOCK.time + 0.01 -- the next frame
+    local stale = ns.LogObjectives(788) ~= kept
+    return once, same, fresh, afterEvent, stale, MOCK.asked.objectives
+end""")(ns)
+check("a quest's objectives asked for 51 times: the game is asked once", asked[0] == 1, asked)
+check("...and the same table comes back each time", asked[1])
+check("a quest log update: asked again", asked[2] and asked[3] == 2, asked)
+check("...and the next frame, asked again even without one: never out of date", asked[4] and asked[5] == 3, asked)
+
+reads = L.eval("""function(ns)
+    local db, n = ns.QuestDB.Quest, 0
+    local get = db.Get
+    db.Get = function(...) n = n + 1 return get(...) end
+    ns.QuestieFitsYou(788)
+    local first = n
+    for i = 1, 20 do ns.QuestieFitsYou(788) end
+    db.Get = get
+    return first, n
+end""")(ns)
+check("for your race and class: worked out once a quest, then kept", reads[0] >= 1 and reads[1] == reads[0], reads)
+why = L.eval("""function(ns)
+    local hard
+    for _, id in ipairs(ns.QuestDB.Quest.GetAllIds()) do
+        local need = ns.QuestDB.Quest.Get(id, "requiredLevel")
+        if need and need > UnitLevel("player") + 5 then hard = id break end
+    end
+    return ns.QuestieWhyNot(hard), select(2, ns.QuestieIsDoable(hard))
+end""")(ns)
+check("a quest above your level: the reason is still given when asked", isinstance(why[0], str) and "level" in why[0], why)
+check("...and not written out when it isn't", why[1] is None, why)
+
+L.globals().NS_DB = ns.QuestDB.Quest
+row_garbage = L.eval("""function()
+    local db = NS_DB
+    local ids = {}
+    for _, id in ipairs(db.GetAllIds()) do ids[#ids + 1] = id if #ids == 150 then break end end
+    for _, id in ipairs(ids) do db.Get(id, "requiredLevel") end
+    collectgarbage() collectgarbage() collectgarbage("stop")
+    local a = collectgarbage("count")
+    for _, id in ipairs(ids) do db.Get(id, "requiredLevel") end
+    local b = collectgarbage("count")
+    collectgarbage("restart")
+    return b - a
+end""")()
+check("150 quests read, a clean-up, then read again: not taken apart again", row_garbage < 2, "%.1f KB" % row_garbage)
+
+# the start-up work first (the name index, built a slice a frame), as in game
+L.execute("for _ = 1, 400 do MOCK.time = MOCK.time + 0.01 MOCK.RunTickers() end SETTLE()")
+second = G.GARBAGE(L.eval("""function()
+    return function(i)
+        MOCK.px = 0.52 + 0.01 * math.sin(i) MOCK.time = MOCK.time + 1
+        MOCK.RunTickers()
+    end
+end""")(), 30)
+update = G.GARBAGE(L.eval("""function()
+    return function() MOCK.time = MOCK.time + 0.2 FIRE("QUEST_LOG_UPDATE") MOCK.RunTimers() end
+end""")(), 20)
+check("a second of the guide's, targets' and panel's checks: under 80 KB of garbage", second < 80, "%.1f KB" % second)
+check("a quest log update (they come many times a minute): under 110 KB", update < 110, "%.1f KB" % update)
+print("   (a second: %.1f KB, a quest log update: %.1f KB)" % (second, update))
 
 print()
 print("FAILED:" if fails else "ALL PASSED", fails)

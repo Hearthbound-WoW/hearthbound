@@ -777,49 +777,69 @@ local function FitsRace(mask)
     return not races or AnyBit(mask, races)
 end
 
-local function OwnDoable(questId)
-    if Done(questId) then return false, "already completed" end
+-- explain: also say why not (only the "why not" lookup wants it: written out for
+-- every quest checked, the reasons were garbage straight away)
+local function OwnDoable(questId, explain)
+    if Done(questId) then return false, explain and "already completed" or nil end
     local required = Get("Quest", questId, "requiredLevel") or 0
-    if required > UnitLevel("player") then return false, "needs level " .. required end
+    if required > UnitLevel("player") then return false, explain and ("needs level " .. required) or nil end
     local races = Get("Quest", questId, "requiredRaces")
     if not FitsRace(races) then
-        return false, format("not for your race (mask %s, your race id %s)", tostring(races), tostring(select(3, UnitRace("player"))))
+        return false, explain and format("not for your race (mask %s, your race id %s)", tostring(races), tostring(select(3, UnitRace("player")))) or nil
     end
     local classes = Get("Quest", questId, "requiredClasses")
     if not FitsMask(classes, select(3, UnitClass("player"))) then
-        return false, format("not for your class (mask %s, your class id %s)", tostring(classes), tostring(select(3, UnitClass("player"))))
+        return false, explain and format("not for your class (mask %s, your class id %s)", tostring(classes), tostring(select(3, UnitClass("player")))) or nil
     end
     local single = Get("Quest", questId, "preQuestSingle")
     if type(single) == "table" and #single > 0 then
         local any = false
         for _, id in ipairs(single) do if Done(id) then any = true break end end
         if not any then
+            if not explain then return false end
             local names = {}
             for _, id in ipairs(single) do names[#names + 1] = QuestName(id) end
             return false, "needs one of: " .. table.concat(names, ", ")
         end
     end
     local group = Get("Quest", questId, "preQuestGroup")
-    for _, id in ipairs(type(group) == "table" and group or {}) do
-        if not Done(id) then return false, "needs " .. QuestName(id) .. " first" end
+    if type(group) == "table" then
+        for _, id in ipairs(group) do
+            if not Done(id) then return false, explain and ("needs " .. QuestName(id) .. " first") or nil end
+        end
     end
     local exclusive = Get("Quest", questId, "exclusiveTo")
-    for _, id in ipairs(type(exclusive) == "table" and exclusive or {}) do
-        if Done(id) then return false, "you did " .. QuestName(id) .. " instead" end
+    if type(exclusive) == "table" then
+        for _, id in ipairs(exclusive) do
+            if Done(id) then return false, explain and ("you did " .. QuestName(id) .. " instead") or nil end
+        end
     end
     return true
 end
 ns.QuestDone = Done
 
 -- Whether a quest is for your race and class at all (not level or prerequisites)
+-- for your race and class? Neither changes in a session, so each quest's answer
+-- is kept: asking the database again would take its row apart again, and the
+-- zone and chain counts ask it of every quest there is.
+local fitsYou = {}
+local function FitsYou(questId)
+    local fits = fitsYou[questId]
+    if fits == nil then
+        fits = FitsRace(Get("Quest", questId, "requiredRaces"))
+            and FitsMask(Get("Quest", questId, "requiredClasses"), select(3, UnitClass("player"))) or false
+        fitsYou[questId] = fits
+    end
+    return fits
+end
+
 function ns.QuestieFitsYou(questId)
     if not Lib() then return nil end
-    if not FitsRace(Get("Quest", questId, "requiredRaces")) then return false end
-    return FitsMask(Get("Quest", questId, "requiredClasses"), select(3, UnitClass("player")))
+    return FitsYou(questId)
 end
 
 ns.QuestieWhyNot = function(questId)
-    local ok, why = OwnDoable(questId)
+    local ok, why = OwnDoable(questId, true)
     return not ok and why or nil
 end
 
@@ -859,8 +879,7 @@ end
 -- A quest meant for you at all: not hidden, and your race and class
 local function ForYou(questId)
     if Hidden(questId) then return false end
-    if not FitsRace(Get("Quest", questId, "requiredRaces")) then return false end
-    return FitsMask(Get("Quest", questId, "requiredClasses"), select(3, UnitClass("player")))
+    return FitsYou(questId)
 end
 
 -- Base XP for a quest, from QuestieDB's XP table (what you'd get at its level)

@@ -37,7 +37,7 @@ local function ScanNeeds()
     wipe(kills)
     if not (C_QuestLog and C_QuestLog.GetQuestObjectives) then return end
     for _, q in ipairs(ns.openQuests or {}) do
-        local objectives = Safe(C_QuestLog.GetQuestObjectives, q.id)
+        local objectives = ns.LogObjectives(q.id)
         for _, o in ipairs(type(objectives) == "table" and objectives or {}) do
             local into = (o.type == "item" and needs) or (o.type == "monster" and kills)
             if into and type(o.text) == "string" and o.text ~= "" then

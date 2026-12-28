@@ -164,7 +164,11 @@ end
 
 C_Timer = {
     After = function(_, fn) table.insert(MOCK.timers, fn) end,
-    NewTicker = function(_, fn) table.insert(MOCK.tickers, fn) return { Cancel = function() end } end,
+    NewTicker = function(_, fn)
+        local cancelled = false
+        table.insert(MOCK.tickers, function() if not cancelled then return fn() end end)
+        return { Cancel = function() cancelled = true end, IsCancelled = function() return cancelled end }
+    end,
     NewTimer = function(_, fn) table.insert(MOCK.timers, fn) return { Cancel = function() end } end,
 }
 function MOCK.RunTimers()

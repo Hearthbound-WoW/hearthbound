@@ -37,7 +37,7 @@ ns.openQuests = {} -- the current quest log: { id, title, level, zone, complete 
 -- Instructions" and the like): the game never flags those complete
 function ns.QuestHasNoObjectives(questID)
     if C_QuestLog and C_QuestLog.ReadyForTurnIn and Safe(C_QuestLog.ReadyForTurnIn, questID) == true then return true end
-    local objectives = C_QuestLog and C_QuestLog.GetQuestObjectives and Safe(C_QuestLog.GetQuestObjectives, questID)
+    local objectives = ns.LogObjectives(questID)
     if type(objectives) == "table" and #objectives > 0 then return false end
     local index = GetQuestLogIndexByID and Safe(GetQuestLogIndexByID, questID)
     if not (type(index) == "number" and index > 0 and GetNumQuestLeaderBoards) then return false end
@@ -149,7 +149,7 @@ function CheckObjectives(open)
     local inLog = {}
     for _, q in ipairs(open) do
         inLog[q.id] = true
-        local objectives = Safe(C_QuestLog.GetQuestObjectives, q.id)
+        local objectives = ns.LogObjectives(q.id)
         if type(objectives) == "table" and #objectives > 0 then
             local before = objectiveState[q.id]
             local now, newlyDone, allDone = {}, {}, true

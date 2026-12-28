@@ -90,6 +90,17 @@ ns.Safe = function(fn, ...)
     local r = table.pack(pcall(fn, ...))
     if r[1] then return table.unpack(r, 2, r.n) end
 end
+-- the game's table emptier
+wipe = wipe or function(t) for k in pairs(t) do t[k] = nil end return t end
+-- Core.lua's kept quest log reads, without the keeping: the tests change the
+-- quest log between steps without the game's events (performance_tests.py
+-- checks the keeping itself)
+ns.QuestLogKept = function(_, q, build) return build(q) end
+ns.LogObjectives = function(q)
+    local log = rawget(G, "C_QuestLog") -- the guide's world, as the tests set it
+    if not (log and log.GetQuestObjectives) or q == nil then return nil end
+    return ns.Safe(log.GetQuestObjectives, q)
+end
 ns.db = { guide = true, guideArrow = true, guideSkipGrey = false, guideEdition = "forever", guidePanel = false, positions = {}, guideNever = {} }
 ns.cdb = { quests = {} }
 ns.color = setmetatable({}, { __index = function() return { 1, 1, 1, 1 } end })
