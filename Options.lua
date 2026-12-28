@@ -8,41 +8,48 @@ local searchable = {} -- settings the search box can find: { widget, text (lower
 local buildingCat     -- the settings category being built, stamped on each searchable entry
 local RefreshWidgets -- defined below; the order list needs it
 local format = string.format
+local L = function(text) return ns.L(text) end -- (in the chosen language: Locales/)
+
+-- what the search box looks through: the text as shown, and the English
+local function Findable(label, tip)
+    return (L(label) .. " " .. (L(tip) or "") .. " " .. label .. " " .. (tip or "")):lower()
+end
 
 local function NewColumn(parent, x, width)
     local col = { x = x, y = 0, w = width, parent = parent }
 
     function col:Header(text)
         self.y = self.y - 8
-        local h = ns.CreateHeader(parent, text, self.w)
+        local h = ns.CreateHeader(parent, L(text), self.w)
         h:SetPoint("TOPLEFT", self.x, self.y)
         self.y = self.y - 22
     end
 
     function col:Check(label, key, tip)
-        local c = ns.CreateCheck(parent, label, tip,
+        local c = ns.CreateCheck(parent, L(label), L(tip),
             function() return ns.db[key] end,
             function(v) ns.db[key] = v; ns.RefreshAll() end)
         c:SetWidth(self.w)
         c:SetPoint("TOPLEFT", self.x, self.y)
         table.insert(widgets, c)
-        searchable[#searchable + 1] = { widget = c, text = (label .. " " .. (tip or "")):lower(), y = -self.y, cat = buildingCat }
+        searchable[#searchable + 1] = { widget = c, text = Findable(label, tip), y = -self.y, cat = buildingCat }
         self.y = self.y - 24
     end
 
     function col:Slider(label, key, tip, minV, maxV, step, fmt)
-        local s = ns.CreateSlider(parent, label, tip, minV, maxV, step, fmt,
+        local s = ns.CreateSlider(parent, L(label), L(tip), minV, maxV, step, fmt,
             function() return ns.db[key] end,
             function(v) ns.db[key] = v; ns.RefreshAll() end)
         s:SetWidth(self.w)
         s:SetPoint("TOPLEFT", self.x, self.y)
         table.insert(widgets, s)
-        searchable[#searchable + 1] = { widget = s, text = (label .. " " .. (tip or "")):lower(), y = -self.y, cat = buildingCat }
+        searchable[#searchable + 1] = { widget = s, text = Findable(label, tip), y = -self.y, cat = buildingCat }
         self.y = self.y - 46
     end
 
     -- numeric input with a label to its left
     function col:Input(label, tip, getter, setter)
+        label, tip = L(label), L(tip)
         local text = ns.Text(parent, 12)
         text:SetPoint("TOPLEFT", self.x, self.y - 4)
         text:SetText(label)
@@ -71,7 +78,7 @@ local function NewColumn(parent, x, width)
     end
 
     function col:Button(label, onClick)
-        local b = ns.CreateButton(parent, label, self.w, 24, onClick)
+        local b = ns.CreateButton(parent, L(label), self.w, 24, onClick)
         b:SetPoint("TOPLEFT", self.x, self.y)
         self.y = self.y - 32
         return b
@@ -105,15 +112,15 @@ local function NewColumn(parent, x, width)
             row:SetPoint("TOPLEFT", self.x, self.y)
             row.label = ns.Text(row, 11)
             row.label:SetPoint("LEFT", 4, 0)
-            local down = ns.CreateButton(row, "Down", 44, 18, function() Move(i, 1) end)
+            local down = ns.CreateButton(row, L("Down"), 44, 18, function() Move(i, 1) end)
             down:SetPoint("RIGHT", 0, 0)
-            local up = ns.CreateButton(row, "Up", 34, 18, function() Move(i, -1) end)
+            local up = ns.CreateButton(row, L("Up"), 34, 18, function() Move(i, -1) end)
             up:SetPoint("RIGHT", down, "LEFT", -3, 0)
             ns.SetFont(up.text, 10, "")
             ns.SetFont(down.text, 10, "")
             row.Refresh = function()
                 local order = Current()[i]
-                row.label:SetText(format("|cff999999%d.|r %s", i, order and (ns.SECTION_NAMES[order] or ("Section " .. order)) or ""))
+                row.label:SetText(format("|cff999999%d.|r %s", i, order and L(ns.SECTION_NAMES[order] or ("Section " .. order)) or ""))
                 up:SetEnabled(i > 1)
                 down:SetEnabled(i < count)
             end
@@ -145,11 +152,11 @@ local function NewColumn(parent, x, width)
                 b.desc:SetPoint("RIGHT", -8, 0)
                 b.desc:SetJustifyH("LEFT")
                 b.desc:SetWordWrap(false)
-                b.desc:SetText(c.desc)
+                b.desc:SetText(L(c.desc))
             end
             b.Refresh = function()
                 local on = getter() == c.value
-                b.text:SetText((on and "|cff6fdc6f>|r " or "") .. c.label)
+                b.text:SetText((on and "|cff6fdc6f>|r " or "") .. L(c.label))
                 b:SetSelected(on)
             end
             table.insert(widgets, b)
@@ -173,9 +180,9 @@ local function NewColumn(parent, x, width)
     -- two half-width buttons side by side
     function col:ButtonPair(label1, onClick1, label2, onClick2)
         local w = (self.w - 6) / 2
-        local b1 = ns.CreateButton(parent, label1, w, 24, onClick1)
+        local b1 = ns.CreateButton(parent, L(label1), w, 24, onClick1)
         b1:SetPoint("TOPLEFT", self.x, self.y)
-        local b2 = ns.CreateButton(parent, label2, w, 24, onClick2)
+        local b2 = ns.CreateButton(parent, L(label2), w, 24, onClick2)
         b2:SetPoint("TOPLEFT", self.x + w + 6, self.y)
         self.y = self.y - 32
         return b1, b2
@@ -187,7 +194,7 @@ end
 function RefreshWidgets()
     for _, w in ipairs(widgets) do w.Refresh() end
     if lockButton then
-        lockButton.text:SetText(ns.unlocked and "Lock position" or "Unlock position")
+        lockButton.text:SetText(L(ns.unlocked and "Lock position" or "Unlock position"))
     end
 end
 
@@ -319,7 +326,7 @@ function ns.SettingsCategoryLabel()
 end
 
 local function BuildSettingsPage(page)
-    local search = ns.CreateEditBox(page, 220, 22, "Search settings...")
+    local search = ns.CreateEditBox(page, 220, 22, L("Search settings..."))
     search:SetPoint("TOPLEFT", ns.UI.pad, -4)
     search:HookScript("OnTextChanged", function(box) Search(box:GetText()) end)
 
@@ -380,7 +387,7 @@ local function BuildSettingsPage(page)
         RefreshWidgets()
     end, "Reset position", function()
         ns.ResetPositions()
-        ns.Print("Frame position reset.")
+        ns.Print(L("Frame position reset."))
     end)
     Find(col, lockButton, "unlock lock reset position move panel")
 
@@ -562,19 +569,29 @@ local function BuildSettingsPage(page)
     col = In("layout")
     col:Header("Colours")
     local function ThemeLabel()
-        for _, t in ipairs(ns.THEMES) do if t.key == ns.db.theme then return "Theme: " .. t.label end end
-        return "Theme: Hearthbound"
+        for _, t in ipairs(ns.THEMES) do if t.key == ns.db.theme then return L("Theme:") .. " " .. t.label end end
+        return L("Theme:") .. " Hearthbound"
     end
     local themeButton = col:ButtonPair(ThemeLabel(), function(self)
         local index = 1
         for i, t in ipairs(ns.THEMES) do if t.key == ns.db.theme then index = i end end
         ns.db.theme = ns.THEMES[index % #ns.THEMES + 1].key
         self.text:SetText(ThemeLabel())
-        ns.Print("Theme saved - press |cffc79c6eReload UI|r to see it.")
+        ns.Print(L("Theme saved - press |cffc79c6eReload UI|r to see it."))
     end, "Reload UI", function() ReloadUI() end)
     Find(col, themeButton, "theme colour colours reload")
     col:Check("Modern font", "modernFont",
         "Hearthbound's windows in a clean modern font. Off: the game's own font. Press Reload UI to see a change.")
+    col:Header("Language")
+    local languages = {}
+    for _, lang in ipairs(ns.LANGUAGES) do
+        languages[#languages + 1] = { value = lang.value, label = lang.label }
+    end
+    col:Choice(languages, function() return ns.db.language or "auto" end, function(v)
+        if (ns.db.language or "auto") == v then return end
+        ns.db.language = v
+        ns.Print(L("Language saved - press |cffc79c6eReload UI|r to see it."))
+    end, "language langue english french francais français translation traduction")
     col:Header("Minimap")
     col:Check("Minimap button", "showMinimap", "Left-click for settings, right-click for quests, hover for a summary.")
     col:Check("Minimap XP ring", "minimapRing", "A ring of dots around the minimap button that fills with your XP.")

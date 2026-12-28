@@ -82,6 +82,7 @@ ns.defaults = {
     guideHearthHint = true, -- "Hearth to Ratchet: saves about 6 min" when hearthing is quicker
     guidePanel = true, -- the current step in the panel
     guideEdition = "horde", -- (the route for a faction the game hasn't told yet; your own faction's comes first)
+    language = "auto", -- Hearthbound's text and the guide's: "auto" (the game's language), "enUS", "frFR"
     guideSkipGrey = true, -- the guide passes quests too low to give you real XP
     guideAdaptive = true,    -- the guide sends you to quests in your log you can get on with nearby
     guideClassQuests = true, -- and shows your class quests
@@ -238,6 +239,40 @@ function ns.SkipRoute(faction)
     local mine = UnitFactionGroup and UnitFactionGroup("player")
     if mine ~= "Horde" and mine ~= "Alliance" then return false end
     return mine:lower() ~= faction
+end
+
+---------------------------------------------------------------------------
+-- Languages. Hearthbound's own text is written in English and goes through
+-- ns.L, which gives it in the chosen language (Locales/<lang>.lua); the guide's
+-- route texts are Locales/<lang>_Route.lua. Each of those files only says how
+-- to build its table: once the saved settings say which language (as they
+-- load), that one is built and the others are dropped unread. A change of
+-- language takes a reload.
+---------------------------------------------------------------------------
+ns.LANGUAGES = {
+    { value = "auto", label = "Automatic (the game's language)" },
+    { value = "enUS", label = "English" },
+    { value = "frFR", label = "Français" },
+}
+ns.LocaleText = ns.LocaleText or {}   -- language -> function giving { [English] = text }
+ns.LocaleRoute = ns.LocaleRoute or {} -- language -> function giving the routes' texts (Guide.lua)
+ns.language = "enUS"
+local uiText
+
+-- text in the chosen language (the English as it is, if there's none)
+function ns.L(text)
+    return uiText and text and uiText[text] or text
+end
+
+-- the language the saved settings ask for: its tables built, the others dropped
+function ns.ChooseLanguage()
+    local want = ns.db and ns.db.language or "auto"
+    if want == "auto" then want = GetLocale and GetLocale() or "enUS" end
+    local text, route = ns.LocaleText and ns.LocaleText[want], ns.LocaleRoute and ns.LocaleRoute[want]
+    ns.language = (text or route) and want or "enUS"
+    uiText = text and text() or nil
+    ns.routeText = route and route() or nil
+    ns.LocaleText, ns.LocaleRoute = nil, nil
 end
 
 ---------------------------------------------------------------------------
@@ -460,6 +495,7 @@ ns.On("ADDON_LOADED", function(_, name)
     HearthboundCharDB = HearthboundCharDB or {}
     HearthboundCharDB.owner = Owner() -- lets the backup find this character's data
     ns.db, ns.cdb = HearthboundDB, HearthboundCharDB
+    ns.ChooseLanguage() -- before anything is built
     if ns.ApplyTheme then ns.ApplyTheme(ns.db.theme) end -- before any frame is built
     if ns.ApplyFont then ns.ApplyFont(ns.db.modernFont ~= false) end
 

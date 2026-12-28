@@ -8,6 +8,8 @@
 
 Seed.lua
 Core.lua
+Locales\frFR.lua
+Locales\frFR_Route.lua
 Widgets.lua
 Shell.lua
 Lines.lua

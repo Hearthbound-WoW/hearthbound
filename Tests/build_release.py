@@ -22,7 +22,7 @@ if len(sys.argv) != 2:
     sys.exit("usage: build_release.py <folder to write the zip to>")
 toc = git("show", "HEAD:Hearthbound.toc").decode("utf-8")
 version = re.search(r"^## Version: (\S+)", toc, re.M).group(1)
-needed = {line.strip() for line in toc.splitlines() if line.strip() and not line.startswith("##")} | {"Hearthbound.toc"}
+needed = {line.strip().replace("\\", "/") for line in toc.splitlines() if line.strip() and not line.startswith("##")} | {"Hearthbound.toc"}
 # players see the release's notes once after updating (WhatsNew.lua): every release needs some
 notes = git("show", "HEAD:WhatsNew.lua").decode("utf-8")
 if not re.search(r'version = "' + re.escape(version) + '"', notes):
