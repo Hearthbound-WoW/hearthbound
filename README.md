@@ -113,6 +113,8 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Sleek smoked-glass windows with soft shadows, an accent line in your theme's
   colour and a clean modern font (or the game's own, in Settings)
 - One shell window with a tab rail, menu column and content panel
+- In English or French: the game's language by default, or your choice in Settings
+  (the settings, setup and the guide's steps are translated; a reload switches it)
 - Optional Hearthbound-styled nameplates with threat colours, raid markers beside them,
   and stacking (on by default) so a pull's plates sit one above another a small gap apart,
   each one easy to click and target
@@ -186,8 +188,9 @@ on the next login. It also picks up any dungeon pictures dropped into
 | Path | Contents |
 | --- | --- |
 | `*.lua`, `Hearthbound.toc`, `Bindings.xml` | The addon |
-| `GuideData.lua` | The levelling route |
-| `GuideSideData.lua` | The dungeon and attunement guides |
+| `GuideData.lua`, `GuideDataAlliance.lua` | The Horde's and the Alliance's levelling routes |
+| `GuideSideData.lua`, `GuideSideDataAlliance.lua` | The dungeon and attunement guides |
+| `Locales/` | The translations: Hearthbound's own words, and the routes' (`*_Route.lua`) |
 | `QuestDBData.lua` | The quest database (quests, NPCs, objects, items and where they are) |
 | `Images/`, `Media/` | Dungeon pictures, card art and textures |
 | `screenshots/` | README screenshots |
@@ -204,4 +207,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.18.0
+0.19.0

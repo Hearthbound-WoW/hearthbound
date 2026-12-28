@@ -1727,7 +1727,7 @@ function ns.GuideJumpSection(k, quiet)
     if mark and mark >= sec.first and mark <= sec.last and (not j or mark <= j) then j = mark end
     if j then
         Go(j) -- follows from here: the guide moves on as you quest
-        if not quiet then ns.Print(format("Guide: following |cffffd200%s|r (step %d).", sec.name, cur)) end
+        if not quiet then ns.Print(format("Guide: following |cffffd200%s|r (step %d).", K.RouteText(sec.name), cur)) end
     else
         -- nothing there is worth doing now (all done, or too low for XP): show it, but
         -- don't let the guide skip straight back out of it
@@ -2228,23 +2228,68 @@ end
 local function Q(name) return "|cffffd200" .. (name or "?") .. "|r" end
 
 -- a quest that's new in WoW Forever (not in Classic Era)
-K.NEW = "|cff33ff99NEW|r "
-local function New(s) return s.foreverOnly and K.NEW or "" end
+local function New(s) return s.foreverOnly and ("|cff33ff99" .. ns.L("NEW") .. "|r ") or "" end
+
+---------------------------------------------------------------------------
+-- The route in another language (Locales/<lang>_Route.lua, built by
+-- Tests/locale_import.py): what the steps say, put into the language as the
+-- route loads. Section names stay English underneath (they're what skipped
+-- zones are saved by) and are put into the language where they're shown;
+-- town names stay English too (the hearth and flight checks match them).
+-- {zone:1411:Durotar} in a text: the game names it, the English if it can't.
+---------------------------------------------------------------------------
+K.ROUTE_NAMES = {
+    zone = function(id) local info = C_Map and C_Map.GetMapInfo and Safe(C_Map.GetMapInfo, id) return type(info) == "table" and info.name end,
+    area = function(id) return C_Map and C_Map.GetAreaInfo and Safe(C_Map.GetAreaInfo, id) end,
+    spell = function(id) return (C_Spell and C_Spell.GetSpellName and Safe(C_Spell.GetSpellName, id)) or (GetSpellInfo and Safe(GetSpellInfo, id)) end,
+    faction = function(id) return GetFactionInfoByID and Safe(GetFactionInfoByID, id) end,
+}
+K.routeShown = {} -- English -> the text as shown (names worked out once)
+function K.RouteText(text)
+    local tr = ns.routeText and text and ns.routeText.text[text]
+    if not tr then return text end
+    local shown = K.routeShown[text]
+    if not shown then
+        shown = tr:gsub("{(%a+):(%d+):([^}]*)}", function(kind, id, english)
+            local name = K.ROUTE_NAMES[kind] and K.ROUTE_NAMES[kind](tonumber(id))
+            return type(name) == "string" and name ~= "" and name or english
+        end)
+        K.routeShown[text] = shown
+    end
+    return shown
+end
+ns.GuideText = function(text) return K.RouteText(text) end
+
+-- a step of the route in the language, once (its quest's name, who you're sent to, what it says)
+K.TEXT_STEP = { G = true, N = true, TR = true, D = true, FP = false }
+function K.LocalizeStep(s)
+    local r = ns.routeText
+    if not r or s._lang then return end
+    s._lang = true
+    s.note, s.tip, s.place, s.gw = K.RouteText(s.note), K.RouteText(s.tip), K.RouteText(s.place), K.RouteText(s.gw)
+    if K.TEXT_STEP[s.t] then s.text = K.RouteText(s.text) end
+    if s.q and r.quest[s.q] then s.name = r.quest[s.q] end
+    local tg = s.target
+    local name = tg and r[tg.kind] and r[tg.kind][tg.id]
+    if name then s.target = { kind = tg.kind, id = tg.id, name = name } end
+end
 
 function Title(s)
-    local badge = (s.classQuest and "|cffc79c6eClass|r " or "") .. New(s)
-        .. (s.group and "|cffff6644Group|r " or "") .. ((s.lowValue or s.optional) and "|cff999999optional|r " or "")
+    local L = ns.L
+    local badge = (s.classQuest and ("|cffc79c6e" .. L("Class") .. "|r ") or "") .. New(s)
+        .. (s.group and ("|cffff6644" .. L("Group") .. "|r ") or "")
+        .. ((s.lowValue or s.optional) and ("|cff999999" .. L("optional") .. "|r ") or "")
     local t = s.t
     local text
-    if t == "A" then text = "Accept " .. Q(s.name)
-    elseif t == "C" then text = "Progress " .. Q(s.name)
-    elseif t == "T" and StillToDo(s) then text = "Progress " .. Q(s.name) .. " |cff999999(then hand it in)|r"
-    elseif t == "T" then text = "Turn in " .. Q(s.name)
-    elseif t == "D" then text = "|cffc79c6e" .. (s.dungeonName or "Dungeon") .. "|r - " .. (s.text or "")
-    elseif t == "SH" then text = "Set your hearthstone: " .. (s.text or "")
-    elseif t == "H" then text = "Hearth to " .. (s.text or "")
-    elseif t == "FP" then text = "Get the " .. (s.text or "flight path")
-    elseif t == "F" then text = "Fly to " .. (s.text or "")
+    if t == "A" then text = L("Accept") .. " " .. Q(s.name)
+    elseif t == "C" then text = L("Progress") .. " " .. Q(s.name)
+    elseif t == "T" and StillToDo(s) then text = L("Progress") .. " " .. Q(s.name) .. " |cff999999" .. L("(then hand it in)") .. "|r"
+    elseif t == "T" then text = L("Turn in") .. " " .. Q(s.name)
+    elseif t == "D" then text = "|cffc79c6e" .. (s.dungeonName or L("Dungeon")) .. "|r - " .. (s.text or "")
+    elseif t == "SH" then text = L("Set your hearthstone:") .. " " .. (s.text or "")
+    elseif t == "H" then text = L("Hearth to") .. " " .. (s.text or "")
+    elseif t == "FP" then text = L("Get the") .. " " .. (K.RouteText(s.text) or L("flight path"))
+    elseif t == "F" then text = L("Fly to") .. " " .. (s.text or "")
     else text = s.text or "" end
     local xp = t == "T" and s.q and StepXP(s)
     if xp then text = text .. format("  |cff6fdc6f+%s|r", ns.Short and ns.Short(xp) or xp) end
@@ -2591,7 +2636,7 @@ local function RowTooltip(self)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     GameTooltip:SetText(Title(s), 1, 1, 1, 1, true)
     GameTooltip:AddLine(Details(s), 0.8, 0.8, 0.8, true)
-    GameTooltip:AddLine(s.section or "", 0.78, 0.61, 0.43, true)
+    GameTooltip:AddLine(K.RouteText(s.section) or "", 0.78, 0.61, 0.43, true)
     GameTooltip:AddLine("Click: make this the current step and mark it on your map (a quest in your log also becomes your focused quest)", 0.6, 0.6, 0.6, true)
     GameTooltip:AddLine(s.q and "Right-click: skip or unskip it, or remove its quest from the route"
         or "Right-click: skip or unskip it", 0.6, 0.6, 0.6)
@@ -3043,7 +3088,7 @@ local function BuildWindow()
     card.number:SetPoint("TOPRIGHT", -8, -6)
     card.tag = ns.Text(card, 9, ns.color.gold)
     card.tag:SetPoint("TOPLEFT", 9, -6)
-    card.tag:SetText("CURRENT STEP")
+    card.tag:SetText(ns.L("CURRENT STEP"))
     card.edge = card:CreateTexture(nil, "ARTWORK")
     card.edge:SetColorTexture(unpack(ns.color.accent))
     card.edge:SetPoint("TOPLEFT", 1, -1)
@@ -3209,7 +3254,7 @@ function Refresh()
     K.ApplyLayout()
     if not ns.db.guideListLayout then return K.RefreshCard() end
     local s = list[cur]
-    header:SetText(s and s.section or "")
+    header:SetText(s and K.RouteText(s.section) or "")
     local live = state.live and byNumber[state.live]
     local away = state.hold and live and live ~= cur
     counter:SetText(away and format("Step %d / %d  |cff33ff99(you're on %d)|r", cur, #list, live)
@@ -3460,8 +3505,8 @@ function Refresh()
             r:SetBackdropBorderColor(ac[1], ac[2], ac[3], 1)
             r.edge:SetColorTexture(ac[1], ac[2], ac[3], 1)
             r.tag:SetTextColor(ac[1], ac[2], ac[3])
-            local kind = (#group > 1 and "AT ONE PLACE") or (look and look[4])
-            r.tag:SetText((nearbyShown and "NEARBY" or (state.hold and "LOOKING AT" or "CURRENT STEP"))
+            local kind = ns.L((#group > 1 and "AT ONE PLACE") or (look and look[4]))
+            r.tag:SetText(ns.L(nearbyShown and "NEARBY" or (state.hold and "LOOKING AT" or "CURRENT STEP"))
                 .. (kind and ("  |cffc0c0c0- " .. kind .. "|r") or ""))
         else
             ns.SetFont(r.text, 11, "")
@@ -3555,23 +3600,25 @@ K.GOAL_ICONS = { Kill = I .. "Ability_Warrior_Rampage", Collect = I .. "INV_Misc
 function K.GoalLine(st)
     local name = "|cffa8c4ff%s|r"
     local t = st.t
-    if t == "A" then return New(st) .. "Accept " .. Q(st.name) end
+    local L = ns.L
+    if t == "A" then return New(st) .. L("Accept") .. " " .. Q(st.name) end
     if t == "T" then
         local xp = StepXP(st)
-        return New(st) .. (StillToDo(st) and "Progress " .. Q(st.name) .. " |cff999999(then hand it in)|r" or "Turn in " .. Q(st.name))
+        return New(st) .. (StillToDo(st) and L("Progress") .. " " .. Q(st.name) .. " |cff999999" .. L("(then hand it in)") .. "|r"
+            or L("Turn in") .. " " .. Q(st.name))
             .. (xp and format("  |cff6fdc6f+%s|r", ns.Short and ns.Short(xp) or xp) or "")
     end
     if t == "C" then
-        if st.gv then return st.gv .. " " .. format(name, st.gw or "") end
+        if st.gv then return L(st.gv) .. " " .. format(name, st.gw or "") end
         if st.note and #st.note <= 60 and not st.note:find("\n") then return st.note end
-        return New(st) .. "Progress " .. Q(st.name)
+        return New(st) .. L("Progress") .. " " .. Q(st.name)
     end
-    if t == "G" then return "Go to " .. format(name, st.text or "") end
-    if t == "F" then return "Fly to " .. format(name, st.text or "") end
-    if t == "H" then return "Hearth to " .. format(name, st.text or "") end
-    if t == "SH" then return "Set your hearthstone: " .. format(name, st.text or "") end
-    if t == "FP" then return "Get the " .. format(name, st.text or "flight path") end
-    if t == "D" then return "|cffc79c6e" .. (st.dungeonName or "Dungeon") .. "|r " .. (st.text or "") end
+    if t == "G" then return L("Go to") .. " " .. format(name, st.text or "") end
+    if t == "F" then return L("Fly to") .. " " .. format(name, st.text or "") end
+    if t == "H" then return L("Hearth to") .. " " .. format(name, st.text or "") end
+    if t == "SH" then return L("Set your hearthstone:") .. " " .. format(name, st.text or "") end
+    if t == "FP" then return L("Get the") .. " " .. format(name, K.RouteText(st.text) or L("flight path")) end
+    if t == "D" then return "|cffc79c6e" .. (st.dungeonName or L("Dungeon")) .. "|r " .. (st.text or "") end
     return st.text or ""
 end
 
@@ -3898,11 +3945,11 @@ function K.RefreshCard()
     if K.side then
         -- a dungeon's or attunement's guide: its name, and the way back to the route
         cv.tabText:SetText("|cff40c0ff" .. (K.side.data.name or "") .. "|r" .. (s.section and s.section ~= K.side.data.name
-            and ("  |cff999999" .. s.section .. "|r") or ""))
+            and ("  |cff999999" .. K.RouteText(s.section) .. "|r") or ""))
         cv.tabText:SetPoint("RIGHT", cv.route, "LEFT", -4, 0)
         cv.route:Show()
     else
-        cv.tabText:SetText(s.section or "")
+        cv.tabText:SetText(K.RouteText(s.section) or "")
         cv.tabText:SetPoint("RIGHT", 0, 0)
         cv.route:Hide()
     end
@@ -4196,7 +4243,7 @@ local function BuildPicker()
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
                 GameTooltip:SetText(Title(s), 1, 1, 1, 1, true)
                 GameTooltip:AddLine(Details(s), 0.8, 0.8, 0.8, true)
-                GameTooltip:AddLine(format("Step %d  -  %s", self.j, s.section or ""), 0.78, 0.61, 0.43, true)
+                GameTooltip:AddLine(format("Step %d  -  %s", self.j, K.RouteText(s.section) or ""), 0.78, 0.61, 0.43, true)
                 GameTooltip:AddLine("Click: go to this step", 0.6, 0.6, 0.6)
                 GameTooltip:Show()
                 return
@@ -4204,7 +4251,7 @@ local function BuildPicker()
             local sec = self.k and sections[self.k]
             if not sec then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(sec.name, 1, 1, 1, 1, true)
+            GameTooltip:SetText(K.RouteText(sec.name), 1, 1, 1, 1, true)
             GameTooltip:AddLine((sec.zone or "?") .. format("  -  steps %d to %d", sec.first, sec.last), 0.8, 0.8, 0.8)
             local done, total = SectionProgress(sec)
             GameTooltip:AddLine(format("%d of %d done", done, total), 0.6, 0.85, 0.6)
@@ -4305,7 +4352,7 @@ function RefreshPicker()
             local finished = done >= total
             local inHere = zone and sec.zone and Matches(sec.zone, zone)
             r.k = k
-            r.left:SetText((finished and "|T" .. HERE_TEXTURE .. ":11:11|t " or "") .. sec.name)
+            r.left:SetText((finished and "|T" .. HERE_TEXTURE .. ":11:11|t " or "") .. K.RouteText(sec.name))
             r.left:SetTextColor(unpack(finished and { 0.5, 0.6, 0.5, 1 } or (inHere and { 0.4, 1, 0.6, 1 } or ns.color.text)))
             r.right:SetText(format("%s  %d/%d", sec.zone or "", done, total))
             if k == mine then
@@ -5304,12 +5351,14 @@ local function Load()
     local extras = sideData and {} or K.ExtrasAfter(data, edition)
     for n, s in ipairs(data) do
         s.i = s.i or n
+        K.LocalizeStep(s)
         if s.q then routeQuests[s.q] = true end
         if Applies(s, race, class) then route[#route + 1] = s end
         -- Hearthbound's own steps (GuideExtras.lua), numbered between this one and the next
         for k, e in ipairs(extras[n] or K.NONE) do
             e.i = n + k / 64 -- (a fraction a saved number keeps exactly)
             e.section, e.zoneName = e.section or s.section, e.zoneName or s.zoneName
+            K.LocalizeStep(e)
             if e.q then routeQuests[e.q] = true end
             if Applies(e, race, class) then route[#route + 1] = e end
         end
@@ -5927,7 +5976,7 @@ ns.AddSection(5, function(add)
     add.header("Guide", { icon = I .. "INV_Misc_Map_01" })
     add.note(Title(s), ns.color.text, function(button)
         if button == "RightButton" then ns.GuideNext() else ns.ToggleGuide() end
-    end, format("Step %d of %d - %s\nClick: show or hide the guide. Right-click: skip this step.", cur, #list, s.section or ""))
+    end, format("Step %d of %d - %s\nClick: show or hide the guide. Right-click: skip this step.", cur, #list, K.RouteText(s.section) or ""))
 end)
 
 table.insert(ns.inits, function()

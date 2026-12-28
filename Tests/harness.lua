@@ -80,6 +80,8 @@ local ns = setmetatable({}, { __index = function(t, k)
     return f
 end })
 ns.inits, ns.refreshers = {}, {}
+ns.L = function(text) return text end -- (English: Core.lua gives the chosen language's)
+ns.routeText = false -- (English: no route text to put it into)
 ns.HordeGuides = {}
 ns.QuestObjectives = function() return W.objectives or {} end
 ns.ObjectiveProgress = function() return nil end

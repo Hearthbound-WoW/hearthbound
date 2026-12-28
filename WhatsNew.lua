@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.19.0", items = {
+        { "Hearthbound in French",
+          "Choose the language in Settings: Automatic (your game's language), English or Fran\195\167ais. In French the settings, setup and menu are translated, and so are the guide's steps: quest, NPC and item names in the game's French, and most of the route's instructions. A reload switches it.",
+          settings = "layout" },
+    } },
     { version = "0.18.0", items = {
         { "The Alliance has a levelling guide",
           "A step-by-step route from 1 to 60 for every Alliance race, from your starting zone to Silithus. Each character gets their own faction's guide by itself: there's nothing to choose.",

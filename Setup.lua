@@ -6,6 +6,7 @@ local ADDON_NAME, ns = ...
 -- the button in Settings brings the whole thing back.
 
 local format = string.format
+local L = function(text) return ns.L(text) end -- (in the chosen language: Locales/)
 
 local WIDTH, HEIGHT = 440, 380
 local I = "Interface\\Icons\\"
@@ -28,12 +29,12 @@ local PAGES = {
     {
         title = "Welcome", icon = I .. "Ability_Warrior_BattleShout",
         text = function()
-            return format("Welcome, |cffffd200%s|r! Let's set Hearthbound up for the road to 60.\n\n"
+            return format(L("Welcome, |cffffd200%s|r! Let's set Hearthbound up for the road to 60.\n\n"
                 .. "This takes about a minute. Every choice here is an ordinary setting, so you can change it "
                 .. "any time in |cffc79c6e/hb|r - and you can run this setup again later with "
                 .. "|cffc79c6e/hb setup|r or the |cffffd200Run setup again|r button in Settings.\n\n"
-                .. "Your settings are shared by all your characters, so changes here apply to your alts too.",
-                UnitName("player") or "adventurer")
+                .. "Your settings are shared by all your characters, so changes here apply to your alts too."),
+                UnitName("player") or L("adventurer"))
         end,
     },
     {
@@ -132,10 +133,10 @@ local function Check(i, def)
         c:HookScript("OnLeave", function() GameTooltip:Hide() end)
         checkPool[i] = c
     end
-    c.key, c.label, c.tip = def[2], def[1], def[3]
+    c.key, c.label, c.tip = def[2], L(def[1]), L(def[3])
     -- the label is the check's only font string besides the box
     for _, region in ipairs({ c:GetRegions() }) do
-        if region.SetText then region:SetText(def[1]) end
+        if region.SetText then region:SetText(c.label) end
     end
     c.Refresh()
     return c
@@ -145,9 +146,9 @@ local function ShowPage(index)
     pageIndex = math.max(1, math.min(#PAGES, index))
     local page = PAGES[pageIndex]
     Clear()
-    frame.title:SetText(ns.InlineIcon(page.icon, 16) .. page.title)
+    frame.title:SetText(ns.InlineIcon(page.icon, 16) .. L(page.title))
     frame.step:SetText(format("%d / %d", pageIndex, #PAGES))
-    frame.body:SetText(page.text())
+    frame.body:SetText(L(page.text()))
     local y = -58 - frame.body:GetStringHeight() - 14
     for i, def in ipairs(page.checks or {}) do
         local c = Check(i, def)
@@ -158,7 +159,7 @@ local function ShowPage(index)
         y = y - 24
     end
     frame.back:SetShown(pageIndex > 1)
-    frame.next.text:SetText(pageIndex == #PAGES and "Finish" or "Next")
+    frame.next.text:SetText(L(pageIndex == #PAGES and "Finish" or "Next"))
     frame.skip:SetShown(pageIndex < #PAGES)
     -- progress dots
     for i, dot in ipairs(frame.dots) do
@@ -199,7 +200,7 @@ local function Build()
 
     local brand = ns.Text(frame, 10, ns.color.dim)
     brand:SetPoint("TOPLEFT", 20, -12)
-    brand:SetText("HEARTHBOUND SETUP")
+    brand:SetText(L("HEARTHBOUND SETUP"))
     frame.step = ns.Text(frame, 10, ns.color.dim)
     frame.step:SetPoint("TOPRIGHT", -32, -12)
     local close = ns.CreateButton(frame, "x", 18, 18, function()
@@ -224,27 +225,27 @@ local function Build()
         frame.dots[i] = dot
     end
 
-    frame.skip = ns.CreateButton(frame, "Skip setup", 96, 24, function()
+    frame.skip = ns.CreateButton(frame, L("Skip setup"), 96, 24, function()
         Finish()
-        ns.Print("Setup skipped - |cffc79c6e/hb setup|r runs it any time.")
+        ns.Print(L("Setup skipped - |cffc79c6e/hb setup|r runs it any time."))
     end)
     frame.skip:SetPoint("BOTTOMLEFT", 16, 12)
-    frame.next = ns.CreateButton(frame, "Next", 96, 24, function()
+    frame.next = ns.CreateButton(frame, L("Next"), 96, 24, function()
         if pageIndex == #PAGES then
             Finish()
-            ns.Print("All set. |cffc79c6e/hb setup|r runs the setup again.")
+            ns.Print(L("All set. |cffc79c6e/hb setup|r runs the setup again."))
         else
             ShowPage(pageIndex + 1)
         end
     end)
     frame.next:SetPoint("BOTTOMRIGHT", -16, 12)
-    frame.back = ns.CreateButton(frame, "Back", 96, 24, function() ShowPage(pageIndex - 1) end)
+    frame.back = ns.CreateButton(frame, L("Back"), 96, 24, function() ShowPage(pageIndex - 1) end)
     frame.back:SetPoint("RIGHT", frame.next, "LEFT", -6, 0)
 end
 
 function ns.ShowSetup()
     if InCombatLockdown() then
-        return ns.Print("Setup will be easier out of combat - try again in a moment.")
+        return ns.Print(L("Setup will be easier out of combat - try again in a moment."))
     end
     if not frame then Build() end
     ShowPage(1)

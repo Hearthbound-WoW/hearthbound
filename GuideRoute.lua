@@ -7,6 +7,8 @@ local ADDON_NAME, ns = ...
 -- tidy-up (GuideLogTidy.lua).
 
 local format = string.format
+-- a zone's (section's) name as shown: in the guide's language (Guide.lua)
+local function Shown(name) return ns.GuideText and ns.GuideText(name) or name end
 
 local LIST_W = 400    -- the zone list; the detail column takes the rest
 local ROW_H, HEAD_H = 24, 30
@@ -171,7 +173,7 @@ local function DrawList()
             ns.SetFont(l.text, 12, "")
             local finished = g.left == 0
             local colour = g.skipped and "777777" or (finished and "8fbf8f" or "ffffff")
-            l.text:SetText(format("|cff%s%s|r  |cff%s(%s)|r", colour, g.name, LevelColour(g.levelLo), Levels(g)))
+            l.text:SetText(format("|cff%s%s|r  |cff%s(%s)|r", colour, Shown(g.name), LevelColour(g.levelLo), Levels(g)))
             local tag, tagColour
             if g.current then tag, tagColour = "you're here", { 0.4, 1, 0.6, 1 }
             elseif g.skipped then tag, tagColour = "skipped", { 1, 0.5, 0.25, 1 }
@@ -315,7 +317,7 @@ function DrawDetail()
     for _, p in ipairs(parts) do p:SetShown(g ~= nil) end
     d.empty:SetShown(g == nil)
     if not g then return end
-    d.name:SetText(g.name)
+    d.name:SetText(Shown(g.name))
     d.levels:Set(g.levelLo and ("Levels " .. Levels(g)) or "", { 1, 0.86, 0.5, 1 })
     d.kind:Set(g.class and "Class training" or (g.zone or ""), ns.color.dim)
     d.progress:SetText(format("%d of %d steps done", g.done, g.steps))
@@ -327,7 +329,7 @@ function DrawDetail()
     d.rows[3]:SetText(g.skipped and "skipped" or (g.left == 0 and "nothing - done" or format("%d step%s", g.left, g.left == 1 and "" or "s")))
     d.rows[4]:SetText(table.concat(g.zones or {}, "  |cff777777>|r  "))
     local nextG = g.nextName and Find(g.nextName)
-    d.rows[5]:SetText(nextG and format("%s |cff999999(%s)|r", nextG.name, Levels(nextG)) or "the end of the route")
+    d.rows[5]:SetText(nextG and format("%s |cff999999(%s)|r", Shown(nextG.name), Levels(nextG)) or "the end of the route")
     if g.current then
         d.status:SetText("|cff66ff99You're following this zone now.|r")
     elseif g.skipped then
