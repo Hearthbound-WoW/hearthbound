@@ -232,21 +232,21 @@ function ns.Safe(fn, ...)
 end
 
 ---------------------------------------------------------------------------
--- What the quest log says about a quest, kept until the log changes. The game
--- makes new tables each time it's asked for a quest's objectives, and the
--- guide, the targets and the panel ask many times a second: kept, the same
--- tables do for all of them. Dropped on every quest event (these handlers are
--- the first to run), and after ten seconds in case a change came without one.
+-- What the quest log says about a quest, kept for the frame. The game makes
+-- new tables each time it's asked for a quest's objectives, and one check of
+-- the guide asks dozens of times: kept, one answer does for all of them. The
+-- log can't change in the middle of a frame, so nothing kept is ever out of
+-- date; it's also dropped on every quest event (these handlers are the first
+-- to run), for a check that runs later in the same frame.
 -- The tables are shared: read them, don't change them.
 ---------------------------------------------------------------------------
-local QUEST_LOG_KEEP = 10
-local questLogKept, questLogMade = {}, 0
+local questLogKept, questLogMade = {}, -1
 
--- build(q) gives up to two values; what it gave last for kind and q, if still good
+-- build(q) gives up to two values; what it gave last for kind and q this frame
 function ns.QuestLogKept(kind, q, build)
     local now = GetTime()
-    if now - questLogMade > QUEST_LOG_KEEP then
-        wipe(questLogKept)
+    if now ~= questLogMade then
+        for _, byQuest in pairs(questLogKept) do wipe(byQuest) end
         questLogMade = now
     end
     local byQuest = questLogKept[kind]
@@ -272,8 +272,7 @@ function ns.LogObjectives(q)
 end
 
 local function ForgetQuestLog()
-    wipe(questLogKept)
-    questLogMade = GetTime()
+    questLogMade = -1
 end
 for _, event in ipairs({ "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "QUEST_WATCH_UPDATE", "QUEST_ACCEPTED",
                          "QUEST_REMOVED", "QUEST_TURNED_IN", "QUEST_COMPLETE", "QUEST_FINISHED", "PLAYER_ENTERING_WORLD" }) do

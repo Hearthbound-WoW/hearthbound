@@ -250,14 +250,14 @@ asked = L.eval("""function(ns)
     local fresh = ns.LogObjectives(788) ~= first
     local afterEvent = MOCK.asked.objectives
     local kept = ns.LogObjectives(788)
-    MOCK.time = MOCK.time + 11
+    MOCK.time = MOCK.time + 0.01 -- the next frame
     local stale = ns.LogObjectives(788) ~= kept
     return once, same, fresh, afterEvent, stale, MOCK.asked.objectives
 end""")(ns)
 check("a quest's objectives asked for 51 times: the game is asked once", asked[0] == 1, asked)
 check("...and the same table comes back each time", asked[1])
 check("a quest log update: asked again", asked[2] and asked[3] == 2, asked)
-check("...and after ten seconds without one, asked again too", asked[4] and asked[5] == 3, asked)
+check("...and the next frame, asked again even without one: never out of date", asked[4] and asked[5] == 3, asked)
 
 reads = L.eval("""function(ns)
     local db, n = ns.QuestDB.Quest, 0
