@@ -428,6 +428,8 @@ local function BuildSettingsPage(page)
     col:Check("Button to reopen the guide", "guideReopen",
         "While the guide is closed, a small map button stays in its place: click it to open the guide again, drag it to move it.")
     col:Check("Guide arrow", "guideArrow", "A movable arrow pointing at the current guide step, with the yards to go. Shift-right-click it to hide.")
+    col:Check("Keep the arrow when the guide is closed", "guideArrowAlone",
+        "With the guide window closed, the arrow stays on screen and keeps pointing at your next step as you quest. Off: closing the guide hides the arrow too.")
     col:Check("Current step in the panel", "guidePanel", "The current guide step as a line in the levelling panel.")
     col:Check("Skip quests too low for XP", "guideSkipGrey",
         "The guide passes quests that are grey for you (picked up in an area you've outlevelled). They stay in the route, greyed, and come back if you turn this off.")

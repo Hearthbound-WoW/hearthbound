@@ -453,4 +453,6 @@ ns.LocaleText.ruRU = function() return {
     ["Resize"] = "Изменить размер",
     ["Drag to make the guide wider or narrower. Right-click: back to the usual width."] = "Перетащите, чтобы сделать путеводитель шире или уже. Правый клик — обычная ширина.",
     ["Click to open the levelling guide again. Drag to move this button."] = "Нажмите, чтобы снова открыть путеводитель. Перетащите, чтобы передвинуть эту кнопку.",
+    ["Keep the arrow when the guide is closed"] = "Оставлять стрелку, когда путеводитель закрыт",
+    ["With the guide window closed, the arrow stays on screen and keeps pointing at your next step as you quest. Off: closing the guide hides the arrow too."] = "Когда окно путеводителя закрыто, стрелка остается на экране и продолжает указывать на ваш следующий шаг по ходу заданий. Выкл.: закрытие путеводителя скрывает и стрелку.",
 } end

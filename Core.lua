@@ -113,6 +113,7 @@ ns.defaults = {
     guideListLayout = false, -- the old guide window (a list of steps) instead of just the current step
     guideScale = 1,          -- the guide window's size
     guideWidth = 320,        -- the guide window's width (drag its corner; the old list layout keeps 320)
+    guideArrowAlone = false, -- the arrow stays (and keeps pointing at your steps) while the guide window is closed
     guideReopen = true,      -- a small button left in the guide's place while it's closed, to open it again
     guideCardBelow = false,  -- the current step's panel under the window (not on top)
     guideStepFont = 12,      -- the current step's text size

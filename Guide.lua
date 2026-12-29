@@ -4635,7 +4635,8 @@ end
 
 function UpdateArrow()
     local s = ArrowStep()
-    if not (ns.db.guideArrow and ns.db.guide and s and ((s.x and s.y) or Target(s))) then
+    -- (the guide window closed: the arrow goes too, unless it's set to stay)
+    if not (ns.db.guideArrow and (ns.db.guide or ns.db.guideArrowAlone) and s and ((s.x and s.y) or Target(s))) then
         arrow:Hide()
         return
     end

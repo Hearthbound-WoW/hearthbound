@@ -459,4 +459,6 @@ ns.LocaleText.frFR = function() return {
     ["Resize"] = "Redimensionner",
     ["Drag to make the guide wider or narrower. Right-click: back to the usual width."] = "Faites glisser pour élargir ou rétrécir le guide. Clic droit : revenir à la largeur habituelle.",
     ["Click to open the levelling guide again. Drag to move this button."] = "Cliquez pour rouvrir le guide de progression. Faites glisser pour déplacer ce bouton.",
+    ["Keep the arrow when the guide is closed"] = "Garder la flèche quand le guide est fermé",
+    ["With the guide window closed, the arrow stays on screen and keeps pointing at your next step as you quest. Off: closing the guide hides the arrow too."] = "Quand la fenêtre du guide est fermée, la flèche reste à l'écran et continue d'indiquer votre prochaine étape au fil des quêtes. Désactivé : fermer le guide cache aussi la flèche.",
 } end

@@ -1,7 +1,8 @@
 # The guide window in the fake WoW (wowmock.lua): dragging its corner makes it
 # wider or narrower (and Settings' width does the same), its lines and links
-# follow the width, the old list layout keeps its own, and closing it leaves a
-# small button in its place that opens it again.
+# follow the width, the old list layout keeps its own, closing it leaves a
+# small button in its place that opens it again, and the arrow can stay with
+# the window closed.
 # Run: python Tests/guide_window_tests.py
 import os
 from lupa import LuaRuntime
@@ -127,5 +128,28 @@ ns.RefreshAll()
 ok, err = script(cv.close, "OnClick", "LeftButton")
 check("...closing then says /hb guide brings it back", ok and not button._shown and "/hb guide" in printed()
       and "button" not in printed(), printed())
+
+
+# 5. the arrow with the guide closed: gone (as it comes), or kept pointing at your steps
+ns.db.guideReopen = True
+ns.db.guide, ns.db.guideArrow = True, True
+ns.RefreshAll()
+arrow = G.HearthboundGuideArrow
+check("the arrow is up with the guide", arrow is not None and arrow._shown, arrow and arrow._shown)
+ns.db.guide = False
+ns.RefreshAll()
+check("the guide closed: the arrow goes too (as it comes)", not arrow._shown)
+ns.db.guideArrowAlone = True
+ns.RefreshAll()
+check("set to stay: the arrow is back with the guide still closed", arrow._shown and not frame._shown, (arrow._shown, frame._shown))
+first = ns.GuideCurrent()[0]
+ns.GuideNext()
+ns.RefreshAll()
+moved = ns.GuideCurrent()[0]
+check("...and it follows the guide as it moves on", arrow._shown and moved is not None and moved != first
+      and L.eval("function(a) return a.label and a.label._text end")(arrow) is not None)
+ns.db.guideArrow = False
+ns.RefreshAll()
+check("the arrow itself switched off: none", not arrow._shown)
 
 print("ALL PASSED" if not fails else "FAILED: " + str(fails))
