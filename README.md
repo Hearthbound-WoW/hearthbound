@@ -26,6 +26,8 @@ tools into one window, and keeps a record of each character's journey to 60.
   in quests, reach a spot, fly, set your hearth, train or enter a dungeon
 - Movable arrow with distance to the next step, numbered map pins, and a quest
   item button for steps that need an item used
+- A guide window you can widen or narrow by its corner; closed, it leaves a small
+  Show guide button in its place, and the arrow can stay to keep pointing the way
 - Says when your hearthstone would get you to the next step sooner, and by how
   many minutes
 - Skips a side trip when you don't hold the quest it's for
@@ -207,4 +209,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.19.0
+0.20.0
