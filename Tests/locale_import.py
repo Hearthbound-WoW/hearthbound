@@ -2,7 +2,7 @@
 # GuideDataAlliance.lua) in another language, for the guide when that language is
 # chosen (Settings > Look & minimap > Language).
 #
-#   python Tests/locale_import.py <upstream checkout> [frFR] [--write]
+#   python Tests/locale_import.py <upstream checkout> [frFR|ruRU] [--write]
 #
 # The upstream's guide translations (guides/locales/<lang>/forever, GPL-3.0) give
 # each text of its .guide files in the language, with the game's names inside as
@@ -27,7 +27,7 @@ ADDON = os.path.join(HERE, "..")
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 WRITE = "--write" in sys.argv
 if not args:
-    sys.exit("usage: locale_import.py <upstream checkout> [frFR] [--write]")
+    sys.exit("usage: locale_import.py <upstream checkout> [frFR|ruRU] [--write]")
 SRC = args[0]
 LANG = args[1] if len(args) > 1 else "frFR"
 GUIDES = os.path.join(SRC, "guides", "locales", LANG, "forever")
@@ -121,7 +121,10 @@ AREA_UIMAP = {int(a): int(u) for a, u in re.findall(r"\[(\d+)\] = (\d+)", block[
 # skills: the game has no way to name one from its ID (the professions the routes name)
 SKILLS = {"frFR": {129: "Secourisme", 164: "Forge", 165: "Travail du cuir", 171: "Alchimie", 182: "Herboristerie",
                    186: "Minage", 185: "Cuisine", 197: "Couture", 202: "Ingénierie", 333: "Enchantement",
-                   356: "Pêche", 393: "Dépeçage"}}
+                   356: "Pêche", 393: "Dépeçage"},
+          "ruRU": {129: "Первая помощь", 164: "Кузнечное дело", 165: "Кожевничество", 171: "Алхимия",
+                   182: "Травничество", 186: "Горное дело", 185: "Кулинария", 197: "Портняжное дело",
+                   202: "Инженерное дело", 333: "Наложение чар", 356: "Рыбная ловля", 393: "Снятие шкур"}}
 
 
 def named(kind, ident, english):
@@ -149,19 +152,38 @@ def name_in(english):
 
 
 # ------------------------------------------------------------------ what the route import writes itself
-FR = {
-    "Kill %s": "Tuer %s", "Talk to %s": "Parler à %s", "Click the %s": "Cliquer sur %s",
-    "Collect %s": "Ramasser %s", "Use the %s": "Utiliser %s", "Train with %s": "Apprendre auprès de %s",
-    "Buy %s": "Acheter %s", "Abandon %s": "Abandonner %s", "%s flight path": "trajet aérien de %s",
-    "Reach level %s": "Atteindre le niveau %s",
-    "Train at your class trainer": "Aller voir votre maître de classe",
-    "Visit the trainer": "Aller voir le maître",
-    "Sell junk and repair": "Vendre les objets inutiles et réparer",
-    "Buy supplies": "Acheter des provisions",
-    "Set your hearthstone at the nearest inn": "Lier votre pierre de foyer à l'auberge la plus proche",
-    "Collect the item": "Ramasser l'objet",
+PHRASES = {
+    "frFR": {
+        "Kill %s": "Tuer %s", "Talk to %s": "Parler à %s", "Click the %s": "Cliquer sur %s",
+        "Collect %s": "Ramasser %s", "Use the %s": "Utiliser %s", "Train with %s": "Apprendre auprès de %s",
+        "Buy %s": "Acheter %s", "Abandon %s": "Abandonner %s", "%s flight path": "trajet aérien de %s",
+        "Reach level %s": "Atteindre le niveau %s",
+        "Train at your class trainer": "Aller voir votre maître de classe",
+        "Visit the trainer": "Aller voir le maître",
+        "Sell junk and repair": "Vendre les objets inutiles et réparer",
+        "Buy supplies": "Acheter des provisions",
+        "Set your hearthstone at the nearest inn": "Lier votre pierre de foyer à l'auberge la plus proche",
+        "Collect the item": "Ramasser l'objet",
+    },
+    # (Russian: the name after a colon, as the upstream's translators write them, so it needn't be declined)
+    "ruRU": {
+        "Kill %s": "Убейте: %s", "Talk to %s": "Поговорите: %s", "Click the %s": "Щелкните: %s",
+        "Collect %s": "Соберите: %s", "Use the %s": "Используйте: %s", "Train with %s": "Учитель: %s",
+        "Buy %s": "Купите: %s", "Abandon %s": "Откажитесь от задания: %s", "%s flight path": "Маршрут полета: %s",
+        "Reach level %s": "Достигните уровня %s",
+        "Train at your class trainer": "Посетите учителя своего класса",
+        "Visit the trainer": "Посетите учителя",
+        "Sell junk and repair": "Продайте хлам и почините снаряжение",
+        "Buy supplies": "Купите припасы",
+        "Set your hearthstone at the nearest inn": "Привяжите камень возвращения в ближайшей таверне",
+        "Collect the item": "Подберите предмет",
+    },
 }
-PATTERNS = [(re.compile("^" + re.escape(k).replace("%s", "(.+)") + "$"), v) for k, v in FR.items() if "%s" in k]
+AND = {"frFR": " et ", "ruRU": " и "}
+if LANG not in PHRASES:
+    sys.exit("no phrases for %s yet: add them to PHRASES and AND" % LANG)
+OWN = PHRASES[LANG]  # the route import's own phrases, in the language
+PATTERNS = [(re.compile("^" + re.escape(k).replace("%s", "(.+)") + "$"), v) for k, v in OWN.items() if "%s" in k]
 quest_by_english = {}  # an English quest name -> its quests (for "Abandon ...")
 
 
@@ -194,8 +216,8 @@ def translate(english, section_title=False):
     key = tokened.get(english)
     if key is not None:
         return retoken(translated[key])
-    if english in FR:
-        return FR[english]
+    if english in OWN:
+        return OWN[english]
     for pat, fr in PATTERNS:
         m = pat.match(english)
         if m:
@@ -211,7 +233,7 @@ def translate(english, section_title=False):
         out, any_named = [], False
         for p in parts:
             if p in (", ", " & "):
-                out.append(" et " if p == " & " else ", ")
+                out.append(AND[LANG] if p == " & " else ", ")
             elif p in ZONE_ID and ZONE_ID[p] in AREA_UIMAP:
                 out.append("{zone:%d:%s}" % (AREA_UIMAP[ZONE_ID[p]], p))
                 any_named = True

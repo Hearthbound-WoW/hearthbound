@@ -253,6 +253,7 @@ ns.LANGUAGES = {
     { value = "auto", label = "Automatic (the game's language)" },
     { value = "enUS", label = "English" },
     { value = "frFR", label = "Français" },
+    { value = "ruRU", label = "Русский" },
 }
 ns.LocaleText = ns.LocaleText or {}   -- language -> function giving { [English] = text }
 ns.LocaleRoute = ns.LocaleRoute or {} -- language -> function giving the routes' texts (Guide.lua)

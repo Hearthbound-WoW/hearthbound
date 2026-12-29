@@ -113,7 +113,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Sleek smoked-glass windows with soft shadows, an accent line in your theme's
   colour and a clean modern font (or the game's own, in Settings)
 - One shell window with a tab rail, menu column and content panel
-- In English or French: the game's language by default, or your choice in Settings
+- In English, French or Russian: the game's language by default, or your choice in Settings
   (the settings, setup and the guide's steps are translated; a reload switches it)
 - Optional Hearthbound-styled nameplates with threat colours, raid markers beside them,
   and stacking (on by default) so a pull's plates sit one above another a small gap apart,
