@@ -112,6 +112,9 @@ ns.defaults = {
     threatPlatesDebuffs = false, -- your own debuffs above the name, instead of the game's
     guideListLayout = false, -- the old guide window (a list of steps) instead of just the current step
     guideScale = 1,          -- the guide window's size
+    guideWidth = 320,        -- the guide window's width (drag its corner; the old list layout keeps 320)
+    guideArrowAlone = false, -- the arrow stays (and keeps pointing at your steps) while the guide window is closed
+    guideReopen = true,      -- a small button left in the guide's place while it's closed, to open it again
     guideCardBelow = false,  -- the current step's panel under the window (not on top)
     guideStepFont = 12,      -- the current step's text size
     guideUpcoming = 4,       -- steps listed after the current one
@@ -253,6 +256,7 @@ ns.LANGUAGES = {
     { value = "auto", label = "Automatic (the game's language)" },
     { value = "enUS", label = "English" },
     { value = "frFR", label = "Français" },
+    { value = "ruRU", label = "Русский" },
 }
 ns.LocaleText = ns.LocaleText or {}   -- language -> function giving { [English] = text }
 ns.LocaleRoute = ns.LocaleRoute or {} -- language -> function giving the routes' texts (Guide.lua)

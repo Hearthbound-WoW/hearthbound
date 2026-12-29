@@ -10,6 +10,20 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.20.0", items = {
+        { "Hearthbound in Russian",
+          "Settings > Language now has Russian too. The settings, setup and menu are translated, and so are the guide's steps: quest, NPC and item names in the game's Russian, and most of the route's instructions. On a game in another language it uses the game's Cyrillic font. A reload switches it.",
+          settings = "layout" },
+        { "Resize the guide window",
+          "Drag the guide's bottom-right corner to make it wider or narrower (right-click the corner for the usual width), or set Guide width in Settings. The window's height still fits the step.",
+          settings = "guide" },
+        { "A Show guide button when it's closed",
+          "Closing the guide leaves a small Show guide box in its place: click it to open the guide again, drag it anywhere. It can be switched off in Settings.",
+          settings = "guide" },
+        { "The arrow can stay when the guide is closed",
+          "Turn on Keep the arrow when the guide is closed, and the arrow stays on screen with the window shut, still pointing at your next step as you quest.",
+          settings = "guide" },
+    } },
     { version = "0.19.0", items = {
         { "Hearthbound in French",
           "Choose the language in Settings: Automatic (your game's language), English or Fran\195\167ais. In French the settings, setup and menu are translated, and so are the guide's steps: quest, NPC and item names in the game's French, and most of the route's instructions. A reload switches it.",

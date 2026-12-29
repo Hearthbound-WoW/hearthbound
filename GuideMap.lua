@@ -182,7 +182,7 @@ function ns.SetGuideMarker(mapID, x, y, title)
         pcall(lib.AddMinimapIconMap, lib, MARK_REF, markMini, mapID, x / 100, y / 100, true, true)
     end
     -- make sure the arrow is there to follow it
-    if ns.db.guide == false or ns.db.guideArrow == false then
+    if (ns.db.guide == false and not ns.db.guideArrowAlone) or ns.db.guideArrow == false then
         ns.Print("Turn the guide and its arrow on (|cffc79c6e/hb guide|r) to have an arrow to the marker.")
     end
     return true

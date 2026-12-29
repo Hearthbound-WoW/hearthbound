@@ -41,14 +41,26 @@ ns.color = {
 ---------------------------------------------------------------------------
 local LATIN = { enUS = true, enGB = true, deDE = true, frFR = true, esES = true, esMX = true, itIT = true,
                 ptBR = true, ptPT = true }
+-- Hearthbound in Russian on a game in another language: the game's font has no
+-- Cyrillic there, its Cyrillic one (every client has it, for Russian in chat) does
+local CYRILLIC = "Fonts\\FRIZQT___CYR.TTF"
 
 function ns.ApplyFont(modern)
     ns.FONT, ns.FONT_BOLD, ns.FONT_BUMP = GAME_FONT, GAME_FONT, 0
-    if not modern or not LATIN[GetLocale and GetLocale() or "enUS"] then return end
+    local game = GetLocale and GetLocale() or "enUS"
+    -- a client that can't load a font says so (SetFont returns false): keep the game's font then
+    local function Loads(path)
+        local probe = UIParent and UIParent:CreateFontString(nil, "OVERLAY")
+        return not (probe and probe:SetFont(path, 12, "") == false)
+    end
+    if ns.language == "ruRU" and game ~= "ruRU" then
+        if Loads(CYRILLIC) then ns.FONT, ns.FONT_BOLD = CYRILLIC, CYRILLIC end
+        return
+    end
+    -- Barlow has Latin letters only: Hearthbound's words, and the game's names, must be in them
+    if not modern or not LATIN[game] or not LATIN[ns.language or "enUS"] then return end
     local body, bold = MEDIA .. "Fonts\\Barlow-Medium.ttf", MEDIA .. "Fonts\\Barlow-SemiBold.ttf"
-    -- a client that can't load it says so (SetFont returns false): keep the game's font then
-    local probe = UIParent and UIParent:CreateFontString(nil, "OVERLAY")
-    if probe and probe:SetFont(body, 12, "") == false then return end
+    if not Loads(body) then return end
     ns.FONT, ns.FONT_BOLD, ns.FONT_BUMP = body, bold, 1
 end
 

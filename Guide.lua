@@ -2901,11 +2901,7 @@ local function BuildWindow()
     title:SetText(ns.InlineIcon(I .. "INV_Misc_Map_01", 12) .. "LEVELLING GUIDE")
     counter = ns.Text(frame, 10, ns.color.dim)
     counter:SetPoint("TOPRIGHT", -26, -8)
-    local close = ns.CreateButton(frame, "x", 16, 16, function()
-        ns.db.guide = false
-        ns.RefreshAll()
-        ns.Print("Guide hidden. |cffc79c6e/hb guide|r brings it back.")
-    end)
+    local close = ns.CreateButton(frame, "x", 16, 16, function() K.CloseGuide() end)
     close:SetPoint("TOPRIGHT", -5, -5)
     ns.SetFont(close.text, 10, "")
     -- compact: only the current step
@@ -3157,6 +3153,7 @@ local function BuildWindow()
     frame.oldStatic = { title, counter, close, frame.compact, header, headerButton, holdText, progress }
     K.BuildCard()
     K.BuildLinks()
+    K.BuildGrip()
 
     -- mouse wheel: look up and down the route
     frame:EnableMouseWheel(true)
@@ -3248,11 +3245,13 @@ function Refresh()
     if not frame then return end
     local show = ns.db.guide and #list > 0
     frame:SetShown(show and true or false)
+    K.ShowReopen(not ns.db.guide and #list > 0 and ns.db.guideReopen ~= false)
     if not show then return end
     local scale = ns.db.guideScale or 1
     if math.abs(frame:GetScale() - scale) > 0.001 then frame:SetScale(scale) end
     K.ApplyLayout()
     if not ns.db.guideListLayout then return K.RefreshCard() end
+    K.FitWidth(WIDTH)
     local s = list[cur]
     header:SetText(s and K.RouteText(s.section) or "")
     local live = state.live and byNumber[state.live]
@@ -3666,12 +3665,9 @@ function K.BuildLinks()
     top:SetHeight(1)
     top:SetPoint("TOPLEFT")
     top:SetPoint("TOPRIGHT")
-    local w = (WIDTH - 2) / #K.LINKS
-    frame.links = {}
+    frame.links, frame.linkRules = {}, {}
     for i, l in ipairs(K.LINKS) do
         local b = K.TextButton(bar, l[1], 11, function() ns.ToggleOptions(l[2], true) end, l[1], l[4])
-        b:SetSize(w, K.LINKS_H - 2)
-        b:SetPoint("BOTTOMLEFT", (i - 1) * w, 0)
         b.text:ClearAllPoints()
         b.text:SetPoint("CENTER", 9, 0) -- (the icon and the words are centred together)
         b.icon = b:CreateTexture(nil, "ARTWORK")
@@ -3681,11 +3677,162 @@ function K.BuildLinks()
         if i > 1 then
             local side = Rule()
             side:SetWidth(1)
-            side:SetPoint("TOPLEFT", bar, "TOPLEFT", (i - 1) * w, -5)
-            side:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", (i - 1) * w, 4)
+            frame.linkRules[i] = side
         end
         frame.links[i] = b
     end
+    frame.linksW = nil
+    K.FitWidth(WIDTH)
+end
+
+---------------------------------------------------------------------------
+-- The window's width: dragged at its bottom-right corner (or set in Settings).
+-- The card fits its height to the step; the old list layout keeps 320.
+---------------------------------------------------------------------------
+K.MIN_W, K.MAX_W = 260, 640
+
+function K.Width()
+    local w = tonumber(ns.db.guideWidth) or WIDTH
+    return math.max(K.MIN_W, math.min(K.MAX_W, math.floor(w + 0.5)))
+end
+
+-- the window at a width: its links and the card's lines laid out to it
+function K.FitWidth(w)
+    if frame.linksW == w then return w end
+    frame.linksW = w
+    if not frame.sizing then frame:SetWidth(w) end
+    local each = (w - 2) / #K.LINKS
+    for i, b in ipairs(frame.links) do
+        b:SetSize(each, K.LINKS_H - 2)
+        b:ClearAllPoints()
+        b:SetPoint("BOTTOMLEFT", (i - 1) * each, 0)
+        local side = frame.linkRules[i]
+        if side then
+            side:ClearAllPoints()
+            side:SetPoint("TOPLEFT", b:GetParent(), "TOPLEFT", (i - 1) * each, -5)
+            side:SetPoint("BOTTOMLEFT", b:GetParent(), "BOTTOMLEFT", (i - 1) * each, 4)
+        end
+    end
+    local cv = frame.cv
+    if cv then
+        cv.place:SetWidth(w - 46)
+        cv.tip.text:SetWidth(w - 28)
+        cv.thenLine.text:SetWidth(w - 28)
+        cv.missLine.text:SetWidth(w - 28)
+        cv.bar:SetWidth(w - 20)
+    end
+    return w
+end
+
+-- the corner grip: drag to make the window wider or narrower, right-click for the usual width
+function K.BuildGrip()
+    frame:SetResizable(true)
+    if frame.SetResizeBounds then frame:SetResizeBounds(K.MIN_W, 60, K.MAX_W, 2000)
+    elseif frame.SetMinResize then frame:SetMinResize(K.MIN_W, 60) frame:SetMaxResize(K.MAX_W, 2000) end
+    local g = CreateFrame("Button", nil, frame)
+    g:SetSize(12, 12)
+    g:SetPoint("BOTTOMRIGHT", -1, 1)
+    g:SetFrameLevel(frame:GetFrameLevel() + 10)
+    g:RegisterForClicks("RightButtonUp")
+    g:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    g:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    g:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    g:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" then return end
+        frame.sizing = true
+        frame:StartSizing("RIGHT")
+    end)
+    g:SetScript("OnMouseUp", function() K.StopSizing() end)
+    g:SetScript("OnHide", function() K.StopSizing() end)
+    g:SetScript("OnClick", function()
+        ns.db.guideWidth = WIDTH
+        Refresh()
+    end)
+    g:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(ns.L("Resize"), 1, 1, 1)
+        GameTooltip:AddLine(ns.L("Drag to make the guide wider or narrower. Right-click: back to the usual width."), 0.8, 0.8, 0.8, true)
+        GameTooltip:Show()
+    end)
+    g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    frame:SetScript("OnSizeChanged", function() if frame.sizing then K.RefreshCard() end end)
+    frame.grip = g
+end
+
+function K.StopSizing()
+    if not frame.sizing then return end
+    frame:StopMovingOrSizing()
+    frame.sizing = nil
+    ns.db.guideWidth = K.FitWidth(math.max(K.MIN_W, math.min(K.MAX_W, math.floor(frame:GetWidth() + 0.5))))
+    frame.linksW = nil
+    SavePosition()
+    Refresh()
+end
+
+---------------------------------------------------------------------------
+-- The guide closed: a small "Show guide" button in its place (it starts at
+-- the window's corner; drag it anywhere) to open it again
+---------------------------------------------------------------------------
+function K.CloseGuide()
+    ns.db.guide = false
+    ns.RefreshAll()
+    ns.Print(ns.db.guideReopen ~= false and "Guide hidden. The |cffffd200Show guide|r button left in its place, or |cffc79c6e/hb guide|r, brings it back."
+        or "Guide hidden. |cffc79c6e/hb guide|r brings it back.")
+end
+
+function K.ShowReopen(on)
+    local b = K.reopen
+    if not on then
+        if b then b:Hide() end
+        return
+    end
+    if not b then
+        -- in the quest targets window's look: dark glass, a gold heading, the rows' gold wash on hover
+        b = CreateFrame("Button", "HearthboundGuideButton", UIParent, ns.BACKDROP)
+        ns.Window(b, { ns.color.bg[1], ns.color.bg[2], ns.color.bg[3], 0.9 }, { sheen = 24 })
+        b:SetFrameStrata("MEDIUM")
+        b:SetClampedToScreen(true)
+        b:SetMovable(true)
+        b:RegisterForDrag("LeftButton")
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetSize(14, 14)
+        b.icon:SetPoint("LEFT", 8, 0)
+        b.icon:SetTexture(I .. "INV_Misc_Map_01")
+        b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.text = ns.Text(b, 10, ns.color.gold)
+        b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
+        b.text:SetText(ns.L("SHOW GUIDE"))
+        b:SetSize(8 + 14 + 6 + math.ceil(b.text:GetStringWidth()) + 10, 24)
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetPoint("TOPLEFT", 1, -1)
+        hl:SetPoint("BOTTOMRIGHT", -1, 1)
+        hl:SetColorTexture(0.78, 0.61, 0.43, 0.15)
+        b:SetScript("OnClick", function()
+            ns.db.guide = true
+            ns.RefreshAll()
+        end)
+        local pos = ns.db.positions.guideButton
+        if pos then b:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else b:SetPoint("TOPRIGHT", frame, "TOPRIGHT") end
+        b:SetScript("OnDragStart", b.StartMoving)
+        b:SetScript("OnDragStop", function(self)
+            self:StopMovingOrSizing()
+            local p, _, rp, x, y = self:GetPoint()
+            ns.db.positions.guideButton = { p, rp, x, y }
+        end)
+        b:SetScript("OnEnter", function(self)
+            self.text:SetTextColor(1, 1, 1)
+            GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+            GameTooltip:SetText(ns.L("Show the guide"), 1, 1, 1)
+            GameTooltip:AddLine(ns.L("Click to open the levelling guide again. Drag to move this button."), 0.8, 0.8, 0.8, true)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self)
+            self.text:SetTextColor(unpack(ns.color.gold))
+            GameTooltip:Hide()
+        end)
+        K.reopen = b
+    end
+    b:Show()
 end
 
 -- the places in the step's section (steps sharing a place are one; otherwise each step):
@@ -3776,11 +3923,7 @@ function K.BuildCard()
     cv.tabText:SetPoint("RIGHT", 0, 0)
     cv.tabText:SetJustifyH("LEFT")
     cv.tabText:SetWordWrap(false)
-    cv.close = K.TextButton(cv, "x", 12, function()
-        ns.db.guide = false
-        ns.RefreshAll()
-        ns.Print("Guide hidden. |cffc79c6e/hb guide|r brings it back.")
-    end, "Hide the guide", "/hb guide brings it back.")
+    cv.close = K.TextButton(cv, "x", 12, function() K.CloseGuide() end, "Hide the guide", "/hb guide brings it back.")
     cv.close:SetPoint("TOPRIGHT", -4, -4)
     cv.route = K.TextButton(cv, "<< Route", 11, function() ns.GuideCloseSide(false) end, "Back to the levelling route",
         "Back to the step you left the route on. This guide keeps your place in it for next time.")
@@ -3925,6 +4068,7 @@ function K.ApplyLayout()
     if frame.cardShown == card then return end
     frame.cardShown = card
     frame.cv:SetShown(card)
+    if frame.grip then frame.grip:SetShown(card) end
     for _, w in ipairs(frame.oldStatic) do w:SetShown(not card) end
     for _, b in ipairs(frame.buttons) do b:SetShown(not card) end
     if card then
@@ -3940,6 +4084,7 @@ function K.RefreshCard()
     local cv = frame.cv
     local s = list[cur]
     if not s then return end
+    local w = K.FitWidth(frame.sizing and math.floor(frame:GetWidth() + 0.5) or K.Width())
     UpdateDetours()
     local sec = sections[sectionOf[cur] or 0]
     if K.side then
@@ -4018,7 +4163,7 @@ function K.RefreshCard()
         local h = open and cv.tip.text:GetStringHeight() or 12
         cv.tip:ClearAllPoints()
         cv.tip:SetPoint("TOPLEFT", 12, -(y + 11))
-        cv.tip:SetSize(WIDTH - 24, h)
+        cv.tip:SetSize(w - 24, h)
         cv.tip:Show()
         y = y + 11 + h + 6
     else
@@ -4037,7 +4182,7 @@ function K.RefreshCard()
             miss.what, miss.zone and (", " .. miss.zone) or ""))
         cv.missLine:ClearAllPoints()
         cv.missLine:SetPoint("TOPLEFT", 12, -(y + 2))
-        cv.missLine:SetSize(WIDTH - 24, 18)
+        cv.missLine:SetSize(w - 24, 18)
         cv.missLine:Show()
         y = y + 22
     else
@@ -4055,7 +4200,7 @@ function K.RefreshCard()
         cv.thenLine.text:SetText("Then: |cffa8c4ff" .. label .. "|r")
         cv.thenLine:ClearAllPoints()
         cv.thenLine:SetPoint("TOPLEFT", 12, -(y + 6))
-        cv.thenLine:SetSize(WIDTH - 24, 18)
+        cv.thenLine:SetSize(w - 24, 18)
         cv.thenLine:Show()
         y = y + 26
     else
@@ -4499,7 +4644,8 @@ end
 
 function UpdateArrow()
     local s = ArrowStep()
-    if not (ns.db.guideArrow and ns.db.guide and s and ((s.x and s.y) or Target(s))) then
+    -- (the guide window closed: the arrow goes too, unless it's set to stay)
+    if not (ns.db.guideArrow and (ns.db.guide or ns.db.guideArrowAlone) and s and ((s.x and s.y) or Target(s))) then
         arrow:Hide()
         return
     end

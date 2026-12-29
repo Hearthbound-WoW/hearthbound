@@ -26,6 +26,8 @@ tools into one window, and keeps a record of each character's journey to 60.
   in quests, reach a spot, fly, set your hearth, train or enter a dungeon
 - Movable arrow with distance to the next step, numbered map pins, and a quest
   item button for steps that need an item used
+- A guide window you can widen or narrow by its corner; closed, it leaves a small
+  Show guide button in its place, and the arrow can stay to keep pointing the way
 - Says when your hearthstone would get you to the next step sooner, and by how
   many minutes
 - Skips a side trip when you don't hold the quest it's for
@@ -113,7 +115,7 @@ tools into one window, and keeps a record of each character's journey to 60.
 - Sleek smoked-glass windows with soft shadows, an accent line in your theme's
   colour and a clean modern font (or the game's own, in Settings)
 - One shell window with a tab rail, menu column and content panel
-- In English or French: the game's language by default, or your choice in Settings
+- In English, French or Russian: the game's language by default, or your choice in Settings
   (the settings, setup and the guide's steps are translated; a reload switches it)
 - Optional Hearthbound-styled nameplates with threat colours, raid markers beside them,
   and stacking (on by default) so a pull's plates sit one above another a small gap apart,
@@ -207,4 +209,4 @@ under the SIL Open Font License: see [Barlow-OFL.txt](Media/Fonts/Barlow-OFL.txt
 
 ## Version
 
-0.19.0
+0.20.0
