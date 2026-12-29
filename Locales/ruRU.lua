@@ -3,7 +3,6 @@
 local _, ns = ...
 ns.LocaleText = ns.LocaleText or {}
 ns.LocaleText.ruRU = function() return {
-    ["! on the world map and minimap for quests you can pick up, ? for quests ready to hand in. Click a pin to mark it."] = "! на карте мира и миникарте — задания, которые можно взять, ? — задания, готовые к сдаче. Нажмите на значок, чтобы отметить его.",
     ["(then hand it in)"] = "(потом сдайте)",
     ["A RestedXP-style route from 1 to 60. Steps tick off by themselves as you pick up, finish and hand in quests, and Back / Next let you look ahead or skip. The arrow points at the current step with the yards to go."] = "Маршрут с 1 по 60 в духе RestedXP. Шаги отмечаются сами, когда вы берете, выполняете и сдаете задания, а кнопки «Назад» и «Далее» позволяют заглянуть вперед или пропустить шаг. Стрелка указывает на текущий шаг и показывает расстояние в ярдах.",
     ["A RestedXP-style step-by-step route for your faction that ticks off steps as you quest. Back and Next let you look over or skip steps. /hb guide"] = "Пошаговый маршрут в духе RestedXP для вашей фракции: шаги отмечаются сами по ходу заданий. «Назад» и «Далее» позволяют просмотреть или пропустить шаги. /hb guide",
@@ -456,4 +455,7 @@ ns.LocaleText.ruRU = function() return {
     ["With the guide window closed, the arrow stays on screen and keeps pointing at your next step as you quest. Off: closing the guide hides the arrow too."] = "Когда окно путеводителя закрыто, стрелка остается на экране и продолжает указывать на ваш следующий шаг по ходу заданий. Выкл.: закрытие путеводителя скрывает и стрелку.",
     ["While the guide is closed, a small Show guide button stays in its place: click it to open the guide again, drag it to move it."] = "Пока путеводитель закрыт, на его месте остается маленькая кнопка «Показать путеводитель»: нажмите ее, чтобы снова открыть путеводитель, перетащите, чтобы передвинуть.",
     ["SHOW GUIDE"] = "ПОКАЗАТЬ ПУТЕВОДИТЕЛЬ",
+    ["! on the world map for quests you can pick up, ? for quests ready to hand in. Click a pin to mark it."] = "! на карте мира — задания, которые можно взять, ? — задания, готовые к сдаче. Нажмите на значок, чтобы отметить его.",
+    ["Quest pins on the minimap too"] = "Значки заданий и на миникарте",
+    ["Hearthbound's ! and ? on the minimap as well. Off (as it comes): the game already marks the quest givers near you on the minimap, and the two would double up."] = "! и ? от Hearthbound также на миникарте. Выкл. (по умолчанию): игра уже отмечает ближайших персонажей с заданиями на миникарте, и значки бы дублировались.",
 } end

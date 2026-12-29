@@ -308,6 +308,10 @@ L.execute("OpenMapAPI = nil; WorldMapFrame.GetPinFrameLevelsManager = nil")
 # minimap: 140 wide, zoomed out (466.67 yards across): 0.3 pixels a yard
 L.execute("MOCK.RunTimers()")
 ns.LayoutQuestPinsMinimap()
+check("minimap: none as it comes (the game marks the quest givers there itself, and they doubled)",
+      ns.db.questPinsMinimap is False and not pins(G.Minimap), len(pins(G.Minimap)))
+ns.db.questPinsMinimap = True
+ns.LayoutQuestPinsMinimap()
 mini = {str(p.group.giver): p for p in pins(G.Minimap)}
 per = 70 / (466 + 2 / 3) * 2
 n = mini.get("Neighbour")

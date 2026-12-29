@@ -73,8 +73,9 @@ tools into one window, and keeps a record of each character's journey to 60.
 
 **Quests**
 - Auto accept / auto hand-in (toggleable per type) and a quest reward picker
-- Quest markers on the world map and minimap: ! where you can pick a quest up,
-  ? where one's ready to hand in; hover for each quest's name and level
+- Quest markers on the world map (and the minimap, if you like: the game marks quest
+  givers there itself): ! where you can pick a quest up, ? where one's ready to hand
+  in; hover for each quest's name and level
 - Mob tooltips showing quest progress, a quest targets window, and "(Completed)"
   tags on chat quest links
 - Its own quest database: quest givers, hand-ins, chains and dungeon quests work

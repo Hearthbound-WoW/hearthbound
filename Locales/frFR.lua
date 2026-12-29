@@ -3,7 +3,6 @@
 local _, ns = ...
 ns.LocaleText = ns.LocaleText or {}
 ns.LocaleText.frFR = function() return {
-    ["! on the world map and minimap for quests you can pick up, ? for quests ready to hand in. Click a pin to mark it."] = "! sur la carte du monde et la minicarte pour les quêtes que vous pouvez prendre, ? pour les quêtes prêtes à rendre. Cliquez sur un repère pour le marquer.",
     ["(then hand it in)"] = "(puis la rendre)",
     ["A RestedXP-style route from 1 to 60. Steps tick off by themselves as you pick up, finish and hand in quests, and Back / Next let you look ahead or skip. The arrow points at the current step with the yards to go."] = "Un parcours façon RestedXP du niveau 1 au 60. Les étapes se cochent toutes seules quand vous prenez, terminez et rendez les quêtes, et Précédent / Suivant permettent de regarder plus loin ou de passer. La flèche pointe vers l'étape en cours, avec la distance.",
     ["A RestedXP-style step-by-step route for your faction that ticks off steps as you quest. Back and Next let you look over or skip steps. /hb guide"] = "Un parcours pas à pas façon RestedXP pour votre faction, qui coche les étapes au fil de vos quêtes. Précédent et Suivant permettent de parcourir ou de passer des étapes. /hb guide",
@@ -462,4 +461,7 @@ ns.LocaleText.frFR = function() return {
     ["With the guide window closed, the arrow stays on screen and keeps pointing at your next step as you quest. Off: closing the guide hides the arrow too."] = "Quand la fenêtre du guide est fermée, la flèche reste à l'écran et continue d'indiquer votre prochaine étape au fil des quêtes. Désactivé : fermer le guide cache aussi la flèche.",
     ["While the guide is closed, a small Show guide button stays in its place: click it to open the guide again, drag it to move it."] = "Quand le guide est fermé, un petit bouton Afficher le guide reste à sa place : cliquez dessus pour rouvrir le guide, faites-le glisser pour le déplacer.",
     ["SHOW GUIDE"] = "AFFICHER LE GUIDE",
+    ["! on the world map for quests you can pick up, ? for quests ready to hand in. Click a pin to mark it."] = "! sur la carte du monde pour les quêtes que vous pouvez prendre, ? pour les quêtes prêtes à être rendues. Cliquez sur une épingle pour la marquer.",
+    ["Quest pins on the minimap too"] = "Épingles de quête aussi sur la minicarte",
+    ["Hearthbound's ! and ? on the minimap as well. Off (as it comes): the game already marks the quest givers near you on the minimap, and the two would double up."] = "Les ! et ? de Hearthbound aussi sur la minicarte. Désactivé (par défaut) : le jeu marque déjà les donneurs de quêtes proches sur la minicarte, et les deux feraient doublon.",
 } end
