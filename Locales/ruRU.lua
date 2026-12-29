@@ -446,4 +446,11 @@ ns.LocaleText.ruRU = function() return {
     ["adventurer"] = "искатель приключений",
     ["flight path"] = "маршрут полета",
     ["optional"] = "необязательно",
+    ["Button to reopen the guide"] = "Кнопка, чтобы снова открыть путеводитель",
+    ["While the guide is closed, a small map button stays in its place: click it to open the guide again, drag it to move it."] = "Пока путеводитель закрыт, на его месте остается маленькая кнопка с картой: нажмите ее, чтобы снова открыть путеводитель, перетащите, чтобы передвинуть.",
+    ["Guide width"] = "Ширина путеводителя",
+    ["How wide the guide window is (320 as it comes). Dragging the window's bottom-right corner does the same. (Not in the old list layout.)"] = "Ширина окна путеводителя (по умолчанию 320). Перетаскивание его правого нижнего угла делает то же. (Не в старом виде списка.)",
+    ["Resize"] = "Изменить размер",
+    ["Drag to make the guide wider or narrower. Right-click: back to the usual width."] = "Перетащите, чтобы сделать путеводитель шире или уже. Правый клик — обычная ширина.",
+    ["Click to open the levelling guide again. Drag to move this button."] = "Нажмите, чтобы снова открыть путеводитель. Перетащите, чтобы передвинуть эту кнопку.",
 } end

@@ -425,6 +425,8 @@ local function BuildSettingsPage(page)
     col:Header("Levelling guide")
     col:Check("Show the guide", "guide",
         "A RestedXP-style step-by-step route for your faction that ticks off steps as you quest. Back and Next let you look over or skip steps. /hb guide")
+    col:Check("Button to reopen the guide", "guideReopen",
+        "While the guide is closed, a small map button stays in its place: click it to open the guide again, drag it to move it.")
     col:Check("Guide arrow", "guideArrow", "A movable arrow pointing at the current guide step, with the yards to go. Shift-right-click it to hide.")
     col:Check("Current step in the panel", "guidePanel", "The current guide step as a line in the levelling panel.")
     col:Check("Skip quests too low for XP", "guideSkipGrey",
@@ -440,6 +442,9 @@ local function BuildSettingsPage(page)
     col:Check("Old list layout", "guideListLayout",
         "The guide window lists the steps before and after yours, with buttons along the bottom. Off (the default): just the step you're on - the place, what to do there with tick boxes, and its details. The guide moves on by itself either way.")
     col:Slider("Guide size", "guideScale", "How big the guide window (and its step panel) is.", 0.7, 1.5, 0.05, "%.2f")
+    col:Slider("Guide width", "guideWidth",
+        "How wide the guide window is (320 as it comes). Dragging the window's bottom-right corner does the same. (Not in the old list layout.)",
+        260, 640, 10, "%d")
     col:Check("Current step under the window", "guideCardBelow",
         "The current step's panel hangs under the guide window instead of sitting on top of it.")
     col:Slider("Current step text size", "guideStepFont", "How big the current step's text is.", 10, 16, 1, "%d")

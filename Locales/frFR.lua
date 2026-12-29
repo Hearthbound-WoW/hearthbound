@@ -452,4 +452,11 @@ ns.LocaleText.frFR = function() return {
     ["adventurer"] = "aventurier",
     ["flight path"] = "trajet aérien",
     ["optional"] = "facultative",
+    ["Button to reopen the guide"] = "Bouton pour rouvrir le guide",
+    ["While the guide is closed, a small map button stays in its place: click it to open the guide again, drag it to move it."] = "Quand le guide est fermé, un petit bouton carte reste à sa place : cliquez dessus pour rouvrir le guide, faites-le glisser pour le déplacer.",
+    ["Guide width"] = "Largeur du guide",
+    ["How wide the guide window is (320 as it comes). Dragging the window's bottom-right corner does the same. (Not in the old list layout.)"] = "La largeur de la fenêtre du guide (320 par défaut). Faire glisser son coin inférieur droit fait de même. (Pas avec l'ancienne disposition en liste.)",
+    ["Resize"] = "Redimensionner",
+    ["Drag to make the guide wider or narrower. Right-click: back to the usual width."] = "Faites glisser pour élargir ou rétrécir le guide. Clic droit : revenir à la largeur habituelle.",
+    ["Click to open the levelling guide again. Drag to move this button."] = "Cliquez pour rouvrir le guide de progression. Faites glisser pour déplacer ce bouton.",
 } end
