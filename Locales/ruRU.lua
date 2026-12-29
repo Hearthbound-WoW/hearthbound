@@ -447,7 +447,6 @@ ns.LocaleText.ruRU = function() return {
     ["flight path"] = "маршрут полета",
     ["optional"] = "необязательно",
     ["Button to reopen the guide"] = "Кнопка, чтобы снова открыть путеводитель",
-    ["While the guide is closed, a small map button stays in its place: click it to open the guide again, drag it to move it."] = "Пока путеводитель закрыт, на его месте остается маленькая кнопка с картой: нажмите ее, чтобы снова открыть путеводитель, перетащите, чтобы передвинуть.",
     ["Guide width"] = "Ширина путеводителя",
     ["How wide the guide window is (320 as it comes). Dragging the window's bottom-right corner does the same. (Not in the old list layout.)"] = "Ширина окна путеводителя (по умолчанию 320). Перетаскивание его правого нижнего угла делает то же. (Не в старом виде списка.)",
     ["Resize"] = "Изменить размер",
@@ -455,4 +454,6 @@ ns.LocaleText.ruRU = function() return {
     ["Click to open the levelling guide again. Drag to move this button."] = "Нажмите, чтобы снова открыть путеводитель. Перетащите, чтобы передвинуть эту кнопку.",
     ["Keep the arrow when the guide is closed"] = "Оставлять стрелку, когда путеводитель закрыт",
     ["With the guide window closed, the arrow stays on screen and keeps pointing at your next step as you quest. Off: closing the guide hides the arrow too."] = "Когда окно путеводителя закрыто, стрелка остается на экране и продолжает указывать на ваш следующий шаг по ходу заданий. Выкл.: закрытие путеводителя скрывает и стрелку.",
+    ["While the guide is closed, a small Show guide button stays in its place: click it to open the guide again, drag it to move it."] = "Пока путеводитель закрыт, на его месте остается маленькая кнопка «Показать путеводитель»: нажмите ее, чтобы снова открыть путеводитель, перетащите, чтобы передвинуть.",
+    ["SHOW GUIDE"] = "ПОКАЗАТЬ ПУТЕВОДИТЕЛЬ",
 } end

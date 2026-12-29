@@ -109,6 +109,8 @@ ok, err = script(cv.close, "OnClick", "LeftButton")
 button = G.HearthboundGuideButton
 check("closing the guide hides it", ok and ns.db.guide is False and not frame._shown, (err, ns.db.guide, frame._shown))
 check("...and leaves a button in its place", button is not None and button._shown)
+check("...a small one that says Show guide", button.text._text == "SHOW GUIDE" and button._h <= 24
+      and 0 < button._w < 140, (button.text._text, button._w, button._h))
 check("...which the message names", "button" in printed(), printed())
 ok, err = script(button, "OnEnter")
 check("the button says what it does", ok, err)

@@ -426,7 +426,7 @@ local function BuildSettingsPage(page)
     col:Check("Show the guide", "guide",
         "A RestedXP-style step-by-step route for your faction that ticks off steps as you quest. Back and Next let you look over or skip steps. /hb guide")
     col:Check("Button to reopen the guide", "guideReopen",
-        "While the guide is closed, a small map button stays in its place: click it to open the guide again, drag it to move it.")
+        "While the guide is closed, a small Show guide button stays in its place: click it to open the guide again, drag it to move it.")
     col:Check("Guide arrow", "guideArrow", "A movable arrow pointing at the current guide step, with the yards to go. Shift-right-click it to hide.")
     col:Check("Keep the arrow when the guide is closed", "guideArrowAlone",
         "With the guide window closed, the arrow stays on screen and keeps pointing at your next step as you quest. Off: closing the guide hides the arrow too.")

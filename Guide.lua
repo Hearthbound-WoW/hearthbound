@@ -3770,13 +3770,13 @@ function K.StopSizing()
 end
 
 ---------------------------------------------------------------------------
--- The guide closed: a small button in its place (it starts at the window's
--- corner; drag it anywhere) to open it again
+-- The guide closed: a small "Show guide" button in its place (it starts at
+-- the window's corner; drag it anywhere) to open it again
 ---------------------------------------------------------------------------
 function K.CloseGuide()
     ns.db.guide = false
     ns.RefreshAll()
-    ns.Print(ns.db.guideReopen ~= false and "Guide hidden. The map button left in its place, or |cffc79c6e/hb guide|r, brings it back."
+    ns.Print(ns.db.guideReopen ~= false and "Guide hidden. The |cffffd200Show guide|r button left in its place, or |cffc79c6e/hb guide|r, brings it back."
         or "Guide hidden. |cffc79c6e/hb guide|r brings it back.")
 end
 
@@ -3787,21 +3787,30 @@ function K.ShowReopen(on)
         return
     end
     if not b then
+        -- in the quest targets window's look: dark glass, a gold heading, the rows' gold wash on hover
         b = CreateFrame("Button", "HearthboundGuideButton", UIParent, ns.BACKDROP)
-        b:SetSize(30, 30)
-        ns.Skin(b, { ns.color.bg[1], ns.color.bg[2], ns.color.bg[3], 0.92 }, ns.color.border)
+        ns.Window(b, { ns.color.bg[1], ns.color.bg[2], ns.color.bg[3], 0.9 }, { sheen = 24 })
         b:SetFrameStrata("MEDIUM")
         b:SetClampedToScreen(true)
         b:SetMovable(true)
         b:RegisterForDrag("LeftButton")
         b.icon = b:CreateTexture(nil, "ARTWORK")
-        b.icon:SetPoint("TOPLEFT", 4, -4)
-        b.icon:SetPoint("BOTTOMRIGHT", -4, 4)
+        b.icon:SetSize(14, 14)
+        b.icon:SetPoint("LEFT", 8, 0)
         b.icon:SetTexture(I .. "INV_Misc_Map_01")
         b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.text = ns.Text(b, 10, ns.color.gold)
+        b.text:SetPoint("LEFT", b.icon, "RIGHT", 6, 0)
+        b.text:SetText(ns.L("SHOW GUIDE"))
+        b:SetSize(8 + 14 + 6 + math.ceil(b.text:GetStringWidth()) + 10, 24)
         local hl = b:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        hl:SetColorTexture(1, 1, 1, 0.12)
+        hl:SetPoint("TOPLEFT", 1, -1)
+        hl:SetPoint("BOTTOMRIGHT", -1, 1)
+        hl:SetColorTexture(0.78, 0.61, 0.43, 0.15)
+        b:SetScript("OnClick", function()
+            ns.db.guide = true
+            ns.RefreshAll()
+        end)
         local pos = ns.db.positions.guideButton
         if pos then b:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4]) else b:SetPoint("TOPRIGHT", frame, "TOPRIGHT") end
         b:SetScript("OnDragStart", b.StartMoving)
@@ -3810,17 +3819,17 @@ function K.ShowReopen(on)
             local p, _, rp, x, y = self:GetPoint()
             ns.db.positions.guideButton = { p, rp, x, y }
         end)
-        b:SetScript("OnClick", function()
-            ns.db.guide = true
-            ns.RefreshAll()
-        end)
         b:SetScript("OnEnter", function(self)
+            self.text:SetTextColor(1, 1, 1)
             GameTooltip:SetOwner(self, "ANCHOR_LEFT")
             GameTooltip:SetText(ns.L("Show the guide"), 1, 1, 1)
             GameTooltip:AddLine(ns.L("Click to open the levelling guide again. Drag to move this button."), 0.8, 0.8, 0.8, true)
             GameTooltip:Show()
         end)
-        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        b:SetScript("OnLeave", function(self)
+            self.text:SetTextColor(unpack(ns.color.gold))
+            GameTooltip:Hide()
+        end)
         K.reopen = b
     end
     b:Show()
