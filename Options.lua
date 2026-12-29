@@ -508,7 +508,9 @@ local function BuildSettingsPage(page)
         "With auto hand in on, takes the reward the picker chose instead of waiting for you.")
     col:Header("Finding your way")
     col:Check("Quest pins on maps", "questPins",
-        "! on the world map and minimap for quests you can pick up, ? for quests ready to hand in. Click a pin to mark it.")
+        "! on the world map for quests you can pick up, ? for quests ready to hand in. Click a pin to mark it.")
+    col:Check("Quest pins on the minimap too", "questPinsMinimap",
+        "Hearthbound's ! and ? on the minimap as well. Off (as it comes): the game already marks the quest givers near you on the minimap, and the two would double up.")
     col:Check("Completed section in the quest log", "questLogDone",
         "At the end of the game's quest log, the quests in your log that are done and ready to hand in, with who takes them, by continent (yours first).")
     col:Check("Quest targets window", "showTargets",

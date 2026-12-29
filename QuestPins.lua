@@ -1,6 +1,7 @@
 local ADDON_NAME, ns = ...
 
--- Map pins: "!" on the world map and minimap for quests you can pick up, "?"
+-- Map pins: "!" on the world map (and the minimap, if asked: the game marks
+-- the quest givers near you there itself) for quests you can pick up, "?"
 -- for quests ready to hand in. Hover one for the quests there (name and
 -- level, coloured like the quest log); click it to set a map marker.
 --
@@ -357,7 +358,8 @@ end
 local function LayoutMinimap()
     local used = 0
     local continent, px, py
-    if ns.db.questPins and #groups > 0 and Minimap and Minimap:IsVisible() and ns.PlayerWorldPos then
+    -- (off as it comes: the game marks the quest givers near you on the minimap itself, so ours doubled them)
+    if ns.db.questPins and ns.db.questPinsMinimap and #groups > 0 and Minimap and Minimap:IsVisible() and ns.PlayerWorldPos then
         continent, px, py = ns.PlayerWorldPos()
     end
     if continent then

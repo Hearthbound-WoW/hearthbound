@@ -18,6 +18,7 @@ ns.defaults = {
     mobQuestTips = true,
     questLinkLabels = true,
     questPins = true,
+    questPinsMinimap = false, -- the pins on the minimap too (the game marks quest givers there itself)
     questLogDone = true, -- a Completed section in the game's quest log: quests ready to hand in
     showTargets = true,
     targetSkull = true,

@@ -10,6 +10,11 @@ local ADDON_NAME, ns = ...
 local format = string.format
 
 ns.WHATS_NEW = {
+    { version = "0.20.1", items = {
+        { "No more double quest markers on the minimap",
+          "The game already marks the quest givers near you on the minimap, so Hearthbound's own ! and ? there doubled them. Hearthbound's now stay on the world map; turn on Quest pins on the minimap too in Settings if you'd rather have them there as well.",
+          settings = "quests" },
+    } },
     { version = "0.20.0", items = {
         { "Hearthbound in Russian",
           "Settings > Language now has Russian too. The settings, setup and menu are translated, and so are the guide's steps: quest, NPC and item names in the game's Russian, and most of the route's instructions. On a game in another language it uses the game's Cyrillic font. A reload switches it.",
